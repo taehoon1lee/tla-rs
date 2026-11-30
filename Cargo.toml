@@ -10,6 +10,7 @@ members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
 
 [workspace.dependencies]
 # RULE: pure-Rust crates only (toolchain is x86_64-pc-windows-gnu without a C compiler).
