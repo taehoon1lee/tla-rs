@@ -2,6 +2,7 @@
 name = "tlc-check"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "TLC model checker: BFS, fingerprint set, traces, liveness"
 
 [dependencies]
