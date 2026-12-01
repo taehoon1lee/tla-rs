@@ -4,11 +4,11 @@ version = 4
 
 [[package]]
 name = "tla-sany"
-version = "0.1.0"
+version = "0.0.1"
 
 [[package]]
 name = "tlc-check"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "tla-sany",
  "tlc-core",
@@ -16,7 +16,7 @@ dependencies = [
 
 [[package]]
 name = "tlc-cli"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "tla-sany",
  "tlc-check",
@@ -25,7 +25,7 @@ dependencies = [
 
 [[package]]
 name = "tlc-core"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "tla-sany",
 ]
