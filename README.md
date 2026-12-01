@@ -310,10 +310,13 @@ python tools/prof.py <check-id>                  # sampling profile (see tools/R
 
 ## AI-Assisted Development Loop
 
-This repository is also an experiment in loop engineering. Claude Opus built the environment, and the porting
-work is carried out by Claude Haiku sessions that run iteratively, one small task at a time, with the harness
-as the only judge. The rules each session follows are in [`CLAUDE.md`](CLAUDE.md) and
+This repository is also an experiment in loop engineering: AI sessions work iteratively, one small task at a
+time, with the harness as the judge. Claude Opus built the environment, Claude Sonnet did the porting and most
+of the performance work, and Claude Opus did later performance passes. The session log is in
+[`loop/PROGRESS.md`](loop/PROGRESS.md). The rules each session follows are in [`CLAUDE.md`](CLAUDE.md) and
 [`loop/PROMPT.md`](loop/PROMPT.md).
+
+The loop tooling below runs Claude Haiku by default.
 
 **Headless driver** (recommended). Each iteration starts a session with a fresh context:
 
