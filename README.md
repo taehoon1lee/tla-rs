@@ -105,8 +105,9 @@ Details of every optimization, including the rejected ones, are in [`loop/PERF.m
 
 ### Prerequisites
 
-- 64-bit Windows (x86-64). The memory allocator uses Windows-specific APIs, so Linux and macOS are not
-  supported yet.
+- Windows, Linux or macOS. The project is developed, compared with Java and benchmarked on x86-64 Windows. Its
+  custom memory allocator is used only there; other platforms use the system allocator, and their performance has
+  not been measured.
 - A stable [Rust toolchain](https://rustup.rs/). The project is developed with `x86_64-pc-windows-gnu`; no C or
   C++ compiler is required.
 
@@ -120,11 +121,19 @@ cd tla-rs
 cargo build --release
 ```
 
-The binary is written to `target/release/tlc-rs.exe`. To install it into Cargo's binary directory instead:
+The binary is written to `target/release/tlc-rs` (`tlc-rs.exe` on Windows). To install it into Cargo's binary
+directory instead:
 
 ```bash
 cargo install --path crates/tlc-cli
 ```
+
+### Releases
+
+Pushing a version tag such as `v0.1.0` runs [`.github/workflows/release.yml`](.github/workflows/release.yml). It
+builds binaries for Windows (x86-64), Linux (x86-64, glibc 2.35 or later) and macOS (Apple Silicon and Intel),
+runs the unit tests and a smoke test on each, and attaches the archives and their SHA-256 checksums to a GitHub
+release. A tag with a suffix, such as `v0.2.0-rc1`, is published as a pre-release.
 
 ## Usage
 

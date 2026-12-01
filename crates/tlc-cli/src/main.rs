@@ -7,10 +7,13 @@
 //!
 //! This file is infrastructure: keep the protocol stable. Put semantics in the library crates.
 
+// The fast allocator uses the Win32 TLS API and reads the x86-64 TEB; other targets use the system allocator.
+#[cfg(all(windows, target_arch = "x86_64"))]
 mod alloc;
 #[cfg(feature = "sprof")]
 mod sprof;
 
+#[cfg(all(windows, target_arch = "x86_64"))]
 #[global_allocator]
 static GLOBAL: alloc::FastAlloc = alloc::FastAlloc;
 
