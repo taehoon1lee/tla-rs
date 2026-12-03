@@ -11,6 +11,11 @@ members = [
 version = "0.0.1"
 edition = "2021"
 license = "MIT"
+repository = "https://github.com/taehoon1lee/tla-rs"
+homepage = "https://github.com/taehoon1lee/tla-rs"
+readme = "README.md"
+keywords = ["tlaplus", "tla", "tlc", "model-checker", "formal-verification"]
+categories = ["development-tools", "science"]
 
 [workspace.dependencies]
 # RULE: pure-Rust crates only (toolchain is x86_64-pc-windows-gnu without a C compiler).

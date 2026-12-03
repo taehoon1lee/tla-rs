@@ -1,10 +1,21 @@
 # tlc-rs
 
-A Rust implementation of **TLC**, the TLA+ model checker, and **SANY**, the TLA+ front end, ported from
-[TLA+ tools 1.8.0](https://github.com/tlaplus/tlaplus/releases/tag/v1.8.0).
+[![CI](https://github.com/taehoon1lee/tla-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/taehoon1lee/tla-rs/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/taehoon1lee/tla-rs)](https://github.com/taehoon1lee/tla-rs/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Compatibility: 364/364](https://img.shields.io/badge/Java_TLC_compatibility-364%2F364-brightgreen)](#compatibility)
+[![Performance: ~4x faster](https://img.shields.io/badge/speedup-~4x_vs_Java_TLC-blue)](#performance)
+
+`tla-rs` / `tlc-rs` is a pure-Rust implementation of **TLC**, the TLA+ (`tlaplus`) model checker, and **SANY**, the
+TLA+ front end, ported from [TLA+ tools 1.8.0](https://github.com/tlaplus/tlaplus/releases/tag/v1.8.0).
 
 `tlc-rs` aims to give **the same answers as Java TLC** (exit codes, messages, state counts, counterexample
-traces) without being slower. It is a single native binary: no JVM is needed to run it.
+traces) without being slower. It compiles to a single native binary with no JVM required.
+
+- **Drop-in compatible**: 364 / 364 TLC models identical to Java TLC 1.8.0 (exit codes, state counts, counterexample traces, `-tool` output)
+- **~4x faster overall** (up to 16x on individual benchmarks), with multi-threaded `-workers N` scaling
+- **Single native binary**: no JVM required (Windows, Linux, macOS)
+- **Zero external dependencies**: pure Rust, standard library only
 
 ## Table of Contents
 
@@ -114,6 +125,19 @@ Details of every optimization, including the rejected ones, are in [`loop/PERF.m
 Running the comparison tests additionally requires the tools listed under [Development](#development).
 
 ### Installation
+
+#### Prebuilt binaries
+
+Download an archive for your platform from [GitHub Releases](https://github.com/taehoon1lee/tla-rs/releases/latest):
+
+- Windows (x86-64): `tlc-rs-<version>-windows-x86_64.zip`
+- Linux (x86-64, glibc 2.35+): `tlc-rs-<version>-linux-x86_64.tar.gz`
+- macOS (Apple Silicon): `tlc-rs-<version>-macos-arm64.tar.gz`
+- macOS (Intel): `tlc-rs-<version>-macos-x86_64.tar.gz`
+
+SHA-256 checksums for all archives are provided in `SHA256SUMS.txt`.
+
+#### Build from source
 
 ```bash
 git clone https://github.com/taehoon1lee/tla-rs.git

@@ -1,0 +1,82 @@
+# Runs unit tests and a smoke test on Windows, Linux and macOS on pushes and PRs to main.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: check ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x86_64
+            os: windows-2025
+            toolchain: stable-x86_64-pc-windows-gnu
+            target: x86_64-pc-windows-gnu
+            bin: tlc-rs.exe
+          - name: linux-x86_64
+            os: ubuntu-22.04
+            toolchain: stable
+            target: x86_64-unknown-linux-gnu
+            bin: tlc-rs
+          - name: macos-arm64
+            os: macos-15
+            toolchain: stable
+            target: aarch64-apple-darwin
+            bin: tlc-rs
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # no submodules: reference/ is only needed by the Java comparison harness
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install ${{ matrix.toolchain }} --profile minimal
+          echo "RUSTUP_TOOLCHAIN=${{ matrix.toolchain }}" >> "$GITHUB_ENV"
+
+      - name: Unit tests
+        run: cargo test --locked --target ${{ matrix.target }}
+
+      - name: Build
+        run: cargo build --locked --target ${{ matrix.target }}
+
+      # run the real binary once: a model with a known invariant violation must exit with TLC's code 12
+      - name: Smoke test
+        run: |
+          bin="$PWD/target/${{ matrix.target }}/debug/${{ matrix.bin }}"
+          mkdir -p "$RUNNER_TEMP/smoke"
+          cd "$RUNNER_TEMP/smoke"
+          cat > Counter.tla <<'EOF'
+          ---- MODULE Counter ----
+          EXTENDS Naturals
+          VARIABLE x
+          Init == x = 0
+          Next == x < 5 /\ x' = x + 1
+          Spec == Init /\ [][Next]_x
+          Bounded == x < 3
+          ====
+          EOF
+          printf 'SPECIFICATION Spec\nINVARIANT Bounded\n' > Counter.cfg
+          rc=0
+          "$bin" tlc -config Counter.cfg Counter.tla || rc=$?
+          echo "exit code: $rc"
+          test "$rc" -eq 12
