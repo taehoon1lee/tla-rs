@@ -1,0 +1,1385 @@
+{
+  "single_worker": {
+    "ex/SlidingPuzzles/SlidingPuzzles": {
+      "java_tlc": {
+        "time_s": 1.5735,
+        "times": [
+          1.5741,
+          1.5735
+        ],
+        "rss_mb": 451.6,
+        "rc": 12,
+        "status": "RAN",
+        "distinct": 24005,
+        "generated": 81561,
+        "depth": 117,
+        "verdict": "violation:KlotskiGoal",
+        "err_tail": "@!@!@ENDMSG 2194 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1361ms at (2026-12-04 15:05:28) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 1.1189,
+        "times": [
+          1.1189,
+          1.1723
+        ],
+        "rss_mb": 9.9,
+        "rc": 12,
+        "status": "RAN",
+        "distinct": 24005,
+        "generated": 81561,
+        "depth": 117,
+        "verdict": "violation:KlotskiGoal",
+        "err_tail": "@!@!@ENDMSG 2194 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1089ms at (2026-12-04 06:05:31) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 1.1189,
+        "times": [
+          1.1189,
+          1.1202
+        ],
+        "rss_mb": 25.0,
+        "rc": 12,
+        "status": "RAN",
+        "distinct": 24005,
+        "generated": 81561,
+        "depth": 117,
+        "verdict": "violation:KlotskiGoal",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1059ms at (2026-12-04 06:05:33) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "fabracht": {
+        "time_s": 5.2442,
+        "times": [
+          5.2442
+        ],
+        "rss_mb": 31.4,
+        "rc": 1,
+        "status": "RAN",
+        "distinct": 24005,
+        "generated": 77957,
+        "depth": null,
+        "verdict": "violation:invariant",
+        "err_tail": " |   States explored: 24005 |   Transitions: 77957 |   Time: 5.152s",
+        "symbolic": true,
+        "check": "OK"
+      }
+    },
+    "ex/TeachingConcurrency/SimpleRegular": {
+      "java_tlc": {
+        "time_s": 3.6365,
+        "times": [
+          3.6365,
+          3.6871
+        ],
+        "rss_mb": 1256.9,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 277726,
+        "generated": 1454776,
+        "depth": 25,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 3425ms at (2026-12-04 15:05:38) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 1.8748,
+        "times": [
+          1.8748,
+          1.8763
+        ],
+        "rss_mb": 54.1,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 277726,
+        "generated": 1454776,
+        "depth": 25,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1808ms at (2026-12-04 06:05:44) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 2.1754,
+        "times": [
+          2.1764,
+          2.1754
+        ],
+        "rss_mb": 52.5,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 277726,
+        "generated": 1454776,
+        "depth": 25,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2115ms at (2026-12-04 06:05:48) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "fabracht": {
+        "time_s": 0.0627,
+        "times": [
+          0.0637,
+          0.0627
+        ],
+        "rss_mb": 7.2,
+        "rc": 1,
+        "status": "RAN",
+        "distinct": null,
+        "generated": null,
+        "depth": null,
+        "verdict": "error",
+        "err_tail": "  Extends: Integers, TLAPS |   Variables: x, y, pc |   Constants: N |   Invariants: 3",
+        "symbolic": true,
+        "check": "ERR"
+      }
+    },
+    "ex/Disruptor/MCDisruptor_MPMC": {
+      "java_tlc": {
+        "time_s": 3.0828,
+        "times": [
+          3.0828,
+          3.0828
+        ],
+        "rss_mb": 1206.6,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 112929,
+        "generated": 422781,
+        "depth": 81,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2862ms at (2026-12-04 15:05:53) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 1.8725,
+        "times": [
+          1.924,
+          1.8725
+        ],
+        "rss_mb": 18.5,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 112929,
+        "generated": 422781,
+        "depth": 81,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1849ms at (2026-12-04 06:05:58) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 1.9741,
+        "times": [
+          2.0254,
+          1.9741
+        ],
+        "rss_mb": 25.0,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 112929,
+        "generated": 422781,
+        "depth": 81,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1975ms at (2026-12-04 06:06:02) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "fabracht": {
+        "time_s": 0.0622,
+        "times": [
+          0.0624,
+          0.0622
+        ],
+        "rss_mb": 7.8,
+        "rc": 1,
+        "status": "RAN",
+        "distinct": null,
+        "generated": null,
+        "depth": null,
+        "verdict": "error",
+        "err_tail": "  published = (0 :> false @@ 1 :> false @@ 2 :> false @@ 3 :> false) |   read = (r1 :> -1 @@ r2 :> -1 @@ r3 :> -1) |   pc = (r1 :> \"Advance\" @@ r2 :> \"Advance\" @@ r3 :> \"Advance\" @@ w1 :> \"Advance\" @@ w2 :> \"Advance\") |   consumed = (r1 :> <<>> @@ r2 :> <<>> @@ r3 :> <<>>)",
+        "symbolic": true,
+        "check": "ERR"
+      }
+    },
+    "ex/FlashProtocol/MCFlashWithMutexLive": {
+      "java_tlc": {
+        "time_s": 10.9828,
+        "times": [
+          10.9828
+        ],
+        "rss_mb": 1210.3,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 8096,
+        "generated": 30196,
+        "depth": 21,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 10781ms at (2026-12-04 15:06:15) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 0.7171,
+        "times": [
+          0.7187,
+          0.7171
+        ],
+        "rss_mb": 62.7,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 8096,
+        "generated": 30196,
+        "depth": 21,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 643ms at (2026-12-04 06:06:16) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 0.2636,
+        "times": [
+          0.2651,
+          0.2636
+        ],
+        "rss_mb": 25.2,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 8096,
+        "generated": 30196,
+        "depth": 21,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 200ms at (2026-12-04 06:06:17) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "fabracht": {
+        "time_s": 6.9098,
+        "times": [
+          6.9098
+        ],
+        "rss_mb": 45.1,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 8096,
+        "generated": 29712,
+        "depth": 21,
+        "verdict": "pass",
+        "err_tail": "  Reachable states: 8096 |   Transitions: 29712 |   Max depth: 21 |   Time: 3.812s",
+        "symbolic": true,
+        "check": "OK"
+      }
+    },
+    "ex/ewd998/EWD998Small": {
+      "java_tlc": {
+        "time_s": 24.9277,
+        "times": [
+          24.9277
+        ],
+        "rss_mb": 2260.5,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 1520618,
+        "generated": 11238019,
+        "depth": 59,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 24649ms at (2026-12-04 15:06:42) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 16.6702,
+        "times": [
+          16.6702
+        ],
+        "rss_mb": 191.5,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 1520618,
+        "generated": 11238019,
+        "depth": 59,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 16595ms at (2026-12-04 06:06:58) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 21.8519,
+        "times": [
+          21.8519
+        ],
+        "rss_mb": 127.1,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 1520618,
+        "generated": 11238019,
+        "depth": 59,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 21788ms at (2026-12-04 06:07:20) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "fabracht": {
+        "time_s": 0.062,
+        "times": [
+          0.0626,
+          0.062
+        ],
+        "rss_mb": 7.2,
+        "rc": 1,
+        "status": "RAN",
+        "distinct": null,
+        "generated": null,
+        "depth": null,
+        "verdict": "error",
+        "err_tail": "  Extends: Integers, FiniteSets, Functions, TLAPS |   Variables: active, color, counter, pending, token |   Constants: N |   Invariants: 3",
+        "symbolic": true,
+        "check": "ERR"
+      }
+    },
+    "ex/lamport_mutex/MCLamportMutex": {
+      "java_tlc": {
+        "time_s": 11.2894,
+        "times": [
+          11.2894
+        ],
+        "rss_mb": 2195.4,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 724274,
+        "generated": 2729079,
+        "depth": 61,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 11057ms at (2026-12-04 15:07:32) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 8.0298,
+        "times": [
+          8.0298
+        ],
+        "rss_mb": 114.8,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 724274,
+        "generated": 2729079,
+        "depth": 61,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 7940ms at (2026-12-04 06:07:40) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 8.3165,
+        "times": [
+          8.3165
+        ],
+        "rss_mb": 119.6,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 724274,
+        "generated": 2729079,
+        "depth": 61,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 8262ms at (2026-12-04 06:07:48) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "fabracht": {
+        "time_s": 23.0675,
+        "times": [
+          23.0675
+        ],
+        "rss_mb": 109.1,
+        "rc": null,
+        "status": "TIMEOUT",
+        "distinct": null,
+        "generated": null,
+        "verdict": "timeout",
+        "err_tail": "",
+        "symbolic": true,
+        "check": "TIMEOUT"
+      }
+    },
+    "ex/btree/MCbtree": {
+      "java_tlc": {
+        "time_s": 25.7878,
+        "times": [
+          25.7878
+        ],
+        "rss_mb": 1357.4,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 374727,
+        "generated": 2820091,
+        "depth": 38,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 25561ms at (2026-12-04 15:08:14) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 6.002,
+        "times": [
+          6.002
+        ],
+        "rss_mb": 67.5,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 374727,
+        "generated": 2820091,
+        "depth": 38,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 5966ms at (2026-12-04 06:08:20) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 10.3866,
+        "times": [
+          10.3866
+        ],
+        "rss_mb": 41.4,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 374727,
+        "generated": 2820091,
+        "depth": 38,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 10324ms at (2026-12-04 06:08:30) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "fabracht": {
+        "time_s": 0.062,
+        "times": [
+          0.0629,
+          0.062
+        ],
+        "rss_mb": 7.0,
+        "rc": 1,
+        "status": "RAN",
+        "distinct": null,
+        "generated": null,
+        "depth": null,
+        "verdict": "error",
+        "err_tail": "error: parse error in module btree: D:\\sw\\tlc_rs\\reference\\examples\\specifications\\btree\\btree.tla:38:56: unexpected `<` (expected expression, found `<`)",
+        "symbolic": true,
+        "check": "ERR"
+      }
+    },
+    "ex/Bakery-Boulangerie/MCBakery": {
+      "java_tlc": {
+        "time_s": 7.866,
+        "times": [
+          7.866
+        ],
+        "rss_mb": 1863.9,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 655200,
+        "generated": 3403584,
+        "depth": 1,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 7656ms at (2026-12-04 15:08:38) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 4.3406,
+        "times": [
+          4.3444,
+          4.3406
+        ],
+        "rss_mb": 201.8,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 655200,
+        "generated": 3403584,
+        "depth": 1,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 4293ms at (2026-12-04 06:08:42) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 6.3503,
+        "times": [
+          6.3503
+        ],
+        "rss_mb": 81.7,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 655200,
+        "generated": 3403584,
+        "depth": 1,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 6287ms at (2026-12-04 06:08:53) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "fabracht": {
+        "time_s": 0.062,
+        "times": [
+          0.062,
+          0.0622
+        ],
+        "rss_mb": 7.5,
+        "rc": 1,
+        "status": "RAN",
+        "distinct": null,
+        "generated": null,
+        "depth": null,
+        "verdict": "error",
+        "err_tail": "  Extends: Bakery |   Variables: num, flag, pc, unchecked, max, nxt |   Constants: N, MaxNat |   Invariants: 3",
+        "symbolic": true,
+        "check": "ERR"
+      }
+    },
+    "ex/byzpaxos/VoteProof": {
+      "java_tlc": {
+        "time_s": 9.7327,
+        "times": [
+          9.7327
+        ],
+        "rss_mb": 1825.9,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 6962,
+        "generated": 318877,
+        "depth": 14,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 9500ms at (2026-12-04 15:09:03) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 2.8319,
+        "times": [
+          2.8839,
+          2.8319
+        ],
+        "rss_mb": 51.4,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 6962,
+        "generated": 318877,
+        "depth": 14,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2844ms at (2026-12-04 06:09:06) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 5.1438,
+        "times": [
+          5.1438
+        ],
+        "rss_mb": 18.7,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 6962,
+        "generated": 318877,
+        "depth": 14,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 5074ms at (2026-12-04 06:09:14) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "fabracht": {
+        "time_s": 0.0619,
+        "times": [
+          0.0624,
+          0.0619
+        ],
+        "rss_mb": 7.3,
+        "rc": 1,
+        "status": "RAN",
+        "distinct": null,
+        "generated": null,
+        "depth": null,
+        "verdict": "error",
+        "err_tail": "  Extends: Integers, NaturalsInduction, FiniteSets, FiniteSetTheorems, WellFoundedInduction, TLC, TLAPS |   Variables: votes, maxBal |   Constants: Value, Acceptor, Quorum |   Invariants: 5",
+        "symbolic": true,
+        "check": "ERR"
+      }
+    },
+    "ex/SpanningTree/SpanTreeRandom": {
+      "java_tlc": {
+        "time_s": 4.3897,
+        "times": [
+          4.3897,
+          4.5401
+        ],
+        "rss_mb": 1174.4,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 18951,
+        "generated": 234083,
+        "depth": 6,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 4170ms at (2026-12-04 15:09:18) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 1.3216,
+        "times": [
+          1.322,
+          1.3216
+        ],
+        "rss_mb": 58.0,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 18951,
+        "generated": 234083,
+        "depth": 6,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1248ms at (2026-12-04 06:09:24) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 2.4773,
+        "times": [
+          2.478,
+          2.4773
+        ],
+        "rss_mb": 65.3,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 65396,
+        "generated": 1044320,
+        "depth": 6,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2428ms at (2026-12-04 06:09:28) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "MISMATCH(65396!=18951)"
+      },
+      "fabracht": {
+        "time_s": 0.0622,
+        "times": [
+          0.0626,
+          0.0622
+        ],
+        "rss_mb": 7.4,
+        "rc": 1,
+        "status": "RAN",
+        "distinct": null,
+        "generated": null,
+        "depth": null,
+        "verdict": "error",
+        "err_tail": "  Extends: Integers, FiniteSets, TLC |   Variables: mom, dist |   Constants: Nodes, Root, MaxCardinality |   Invariants: 2",
+        "symbolic": true,
+        "check": "ERR"
+      }
+    },
+    "ex/KeyValueStore/MCKVsnap": {
+      "java_tlc": {
+        "time_s": 8.972,
+        "times": [
+          8.972
+        ],
+        "rss_mb": 1792.8,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 32293,
+        "generated": 63082,
+        "depth": 13,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 8762ms at (2026-12-04 15:09:39) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 2.9328,
+        "times": [
+          2.9328,
+          2.9329
+        ],
+        "rss_mb": 320.3,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 32293,
+        "generated": 63082,
+        "depth": 13,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2832ms at (2026-12-04 06:09:42) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 5.5481,
+        "times": [
+          5.5481
+        ],
+        "rss_mb": 69.3,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 32293,
+        "generated": 63082,
+        "depth": 13,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 5473ms at (2026-12-04 06:09:51) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "fabracht": {
+        "time_s": 0.062,
+        "times": [
+          0.062,
+          0.0623
+        ],
+        "rss_mb": 7.4,
+        "rc": 1,
+        "status": "RAN",
+        "distinct": null,
+        "generated": null,
+        "depth": null,
+        "verdict": "error",
+        "err_tail": "  Extends: KVsnap, TLC |   Variables: store, tx, missed, pc, snapshotStore, read_keys, write_keys, ops |   Constants: Key, TxId, NoVal |   Invariants: 2",
+        "symbolic": true,
+        "check": "ERR"
+      }
+    },
+    "ex/allocator/AllocatorImplementation": {
+      "java_tlc": {
+        "time_s": 7.0597,
+        "times": [
+          7.0597
+        ],
+        "rss_mb": 1778.1,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 17701,
+        "generated": 64414,
+        "depth": 16,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 6817ms at (2026-12-04 15:09:58) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 3.1341,
+        "times": [
+          3.1341,
+          3.185
+        ],
+        "rss_mb": 122.7,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 17701,
+        "generated": 64414,
+        "depth": 16,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 3084ms at (2026-12-04 06:10:01) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 2.3769,
+        "times": [
+          2.3769,
+          2.3789
+        ],
+        "rss_mb": 35.8,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 17701,
+        "generated": 64414,
+        "depth": 16,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2317ms at (2026-12-04 06:10:06) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "fabracht": {
+        "time_s": 0.0619,
+        "times": [
+          0.0621,
+          0.0619
+        ],
+        "rss_mb": 7.0,
+        "rc": 1,
+        "status": "RAN",
+        "distinct": null,
+        "generated": null,
+        "depth": null,
+        "verdict": "error",
+        "err_tail": "   | | 192 | THEOREM Specification => []Invariant | 193 | THEOREM Specification => ClientsWillReturn |     | ^^^^^^^ expected `==`, found `THEOREM`",
+        "symbolic": true,
+        "check": "ERR"
+      }
+    },
+    "ex/bcastByz/bcastByz": {
+      "java_tlc": {
+        "time_s": 12.0457,
+        "times": [
+          12.0457
+        ],
+        "rss_mb": 1772.9,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 14424,
+        "generated": 227344,
+        "depth": 7,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 11814ms at (2026-12-04 15:10:21) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 2.2273,
+        "times": [
+          2.2273,
+          2.2288
+        ],
+        "rss_mb": 54.5,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 14424,
+        "generated": 227344,
+        "depth": 7,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2175ms at (2026-12-04 06:10:23) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 1.2185,
+        "times": [
+          1.2202,
+          1.2185
+        ],
+        "rss_mb": 34.3,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 14424,
+        "generated": 227344,
+        "depth": 7,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1168ms at (2026-12-04 06:10:27) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "fabracht": {
+        "time_s": 0.0615,
+        "times": [
+          0.0617,
+          0.0615
+        ],
+        "rss_mb": 7.2,
+        "rc": 1,
+        "status": "RAN",
+        "distinct": null,
+        "generated": null,
+        "depth": null,
+        "verdict": "error",
+        "err_tail": "  Extends: Naturals, FiniteSets, Functions, FunctionTheorems, FiniteSetTheorems, NaturalsInduction, SequenceTheorems, TLAPS |   Variables: Corr, Faulty, pc, rcvd, sent |   Constants: N, T, F |   Invariants: 2",
+        "symbolic": true,
+        "check": "ERR"
+      }
+    },
+    "ex/YoYo/YoYoAllGraphs": {
+      "java_tlc": {
+        "time_s": 5.4474,
+        "times": [
+          5.4474
+        ],
+        "rss_mb": 1241.7,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 26731,
+        "generated": 48535,
+        "depth": 39,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 5226ms at (2026-12-04 15:10:33) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 2.9327,
+        "times": [
+          2.9863,
+          2.9327
+        ],
+        "rss_mb": 53.7,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 26731,
+        "generated": 48535,
+        "depth": 39,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2924ms at (2026-12-04 06:10:36) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 2.1254,
+        "times": [
+          2.1257,
+          2.1254
+        ],
+        "rss_mb": 33.8,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 26731,
+        "generated": 48535,
+        "depth": 39,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2061ms at (2026-12-04 06:10:41) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "fabracht": {
+        "time_s": 0.0619,
+        "times": [
+          0.062,
+          0.0619
+        ],
+        "rss_mb": 7.4,
+        "rc": 1,
+        "status": "RAN",
+        "distinct": null,
+        "generated": null,
+        "depth": null,
+        "verdict": "error",
+        "err_tail": "  Extends: TLC, Integers, FiniteSets, UndirectedGraphs |   Variables: active, phase, incoming, outgoing, mailbox |   Constants: N |   Invariants: 3",
+        "symbolic": true,
+        "check": "ERR"
+      }
+    },
+    "ex/MultiCarElevator/ElevatorLivenessMedium": {
+      "java_tlc": {
+        "time_s": 18.5365,
+        "times": [
+          18.5365
+        ],
+        "rss_mb": 1164.9,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 4122,
+        "generated": 14296,
+        "depth": 36,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 18323ms at (2026-12-04 15:11:02) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 1.0705,
+        "times": [
+          1.0705,
+          1.0715
+        ],
+        "rss_mb": 32.5,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 4122,
+        "generated": 14296,
+        "depth": 36,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1042ms at (2026-12-04 06:11:03) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 1.8722,
+        "times": [
+          1.8722,
+          1.8748
+        ],
+        "rss_mb": 20.2,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 4122,
+        "generated": 14296,
+        "depth": 36,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1817ms at (2026-12-04 06:11:06) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "fabracht": {
+        "time_s": 4.1363,
+        "times": [
+          4.1363,
+          4.1396
+        ],
+        "rss_mb": 19.8,
+        "rc": 1,
+        "status": "RAN",
+        "distinct": null,
+        "generated": null,
+        "depth": null,
+        "verdict": "error",
+        "err_tail": "  Extends: Integers |   Variables: PersonState, ActiveElevatorCalls, ElevatorState |   Constants: Person, Elevator, FloorCount |   Invariants: 2",
+        "symbolic": true,
+        "check": "ERR"
+      }
+    }
+  },
+  "multi_worker": {
+    "4": {
+      "ex/ewd998/EWD998Small": {
+        "java_tlc": {
+          "time_s": 7.664,
+          "times": [
+            7.664
+          ],
+          "rss_mb": 2334.7,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 1520618,
+          "generated": 11238019,
+          "depth": 59,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 7408ms at (2026-12-04 15:11:16) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlc_rs": {
+          "time_s": 5.3686,
+          "times": [
+            5.3686
+          ],
+          "rss_mb": 217.2,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 1520618,
+          "generated": 11238019,
+          "depth": 59,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 5268ms at (2026-12-04 06:11:21) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "everystate": {
+          "time_s": 6.8079,
+          "times": [
+            6.8079
+          ],
+          "rss_mb": 181.4,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 1520618,
+          "generated": 11238019,
+          "depth": 59,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 6768ms at (2026-12-04 06:11:28) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        }
+      },
+      "ex/lamport_mutex/MCLamportMutex": {
+        "java_tlc": {
+          "time_s": 4.2932,
+          "times": [
+            4.2932,
+            4.3149
+          ],
+          "rss_mb": 2316.6,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 724274,
+          "generated": 2729079,
+          "depth": 61,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 4026ms at (2026-12-04 15:11:32) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlc_rs": {
+          "time_s": 2.6808,
+          "times": [
+            2.7326,
+            2.6808
+          ],
+          "rss_mb": 52.5,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 724274,
+          "generated": 2729079,
+          "depth": 61,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2658ms at (2026-12-04 06:11:39) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "everystate": {
+          "time_s": 2.4791,
+          "times": [
+            2.4791,
+            2.4798
+          ],
+          "rss_mb": 125.6,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 724274,
+          "generated": 2729079,
+          "depth": 61,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2398ms at (2026-12-04 06:11:44) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        }
+      },
+      "ex/btree/MCbtree": {
+        "java_tlc": {
+          "time_s": 8.1199,
+          "times": [
+            8.1199
+          ],
+          "rss_mb": 2227.6,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 374727,
+          "generated": 2820091,
+          "depth": 38,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 7869ms at (2026-12-04 15:11:55) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlc_rs": {
+          "time_s": 2.1775,
+          "times": [
+            2.1849,
+            2.1775
+          ],
+          "rss_mb": 96.4,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 374727,
+          "generated": 2820091,
+          "depth": 38,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2122ms at (2026-12-04 06:11:57) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "everystate": {
+          "time_s": 3.0822,
+          "times": [
+            3.1344,
+            3.0822
+          ],
+          "rss_mb": 95.2,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 374727,
+          "generated": 2820091,
+          "depth": 38,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 3067ms at (2026-12-04 06:12:03) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        }
+      },
+      "ex/TeachingConcurrency/SimpleRegular": {
+        "java_tlc": {
+          "time_s": 1.7244,
+          "times": [
+            1.7244,
+            1.7751
+          ],
+          "rss_mb": 1267.6,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 277726,
+          "generated": 1454776,
+          "depth": 25,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1521ms at (2026-12-04 15:12:07) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlc_rs": {
+          "time_s": 0.8188,
+          "times": [
+            0.8194,
+            0.8188
+          ],
+          "rss_mb": 39.7,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 277726,
+          "generated": 1454776,
+          "depth": 25,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 763ms at (2026-12-04 06:12:10) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "everystate": {
+          "time_s": 0.8177,
+          "times": [
+            0.8179,
+            0.8177
+          ],
+          "rss_mb": 137.0,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 277726,
+          "generated": 1454776,
+          "depth": 25,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 741ms at (2026-12-04 06:12:12) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        }
+      }
+    },
+    "8": {
+      "ex/ewd998/EWD998Small": {
+        "java_tlc": {
+          "time_s": 5.3162,
+          "times": [
+            5.3162
+          ],
+          "rss_mb": 2381.1,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 1520618,
+          "generated": 11238019,
+          "depth": 59,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 5046ms at (2026-12-04 15:12:18) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlc_rs": {
+          "time_s": 3.1342,
+          "times": [
+            3.1855,
+            3.1342
+          ],
+          "rss_mb": 219.8,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 1520618,
+          "generated": 11238019,
+          "depth": 59,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 3129ms at (2026-12-04 06:12:21) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "everystate": {
+          "time_s": 3.9883,
+          "times": [
+            3.9886,
+            3.9883
+          ],
+          "rss_mb": 228.6,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 1520618,
+          "generated": 11238019,
+          "depth": 59,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 3935ms at (2026-12-04 06:12:28) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        }
+      },
+      "ex/lamport_mutex/MCLamportMutex": {
+        "java_tlc": {
+          "time_s": 3.7028,
+          "times": [
+            3.8013,
+            3.7028
+          ],
+          "rss_mb": 2309.4,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 724274,
+          "generated": 2729079,
+          "depth": 61,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 3548ms at (2026-12-04 15:12:36) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlc_rs": {
+          "time_s": 1.7769,
+          "times": [
+            1.7769,
+            2.0273
+          ],
+          "rss_mb": 55.2,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 724274,
+          "generated": 2729079,
+          "depth": 61,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1729ms at (2026-12-04 06:12:41) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "everystate": {
+          "time_s": 1.4712,
+          "times": [
+            1.4712,
+            1.4719
+          ],
+          "rss_mb": 171.6,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 724274,
+          "generated": 2729079,
+          "depth": 61,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1396ms at (2026-12-04 06:12:45) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        }
+      },
+      "ex/btree/MCbtree": {
+        "java_tlc": {
+          "time_s": 5.4725,
+          "times": [
+            5.4725
+          ],
+          "rss_mb": 2260.5,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 374727,
+          "generated": 2820091,
+          "depth": 40,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 5202ms at (2026-12-04 15:12:52) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlc_rs": {
+          "time_s": 1.4249,
+          "times": [
+            1.5752,
+            1.4249
+          ],
+          "rss_mb": 99.9,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 374727,
+          "generated": 2820091,
+          "depth": 38,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1495ms at (2026-12-04 06:12:53) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "everystate": {
+          "time_s": 1.8236,
+          "times": [
+            1.825,
+            1.8236
+          ],
+          "rss_mb": 134.7,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 374727,
+          "generated": 2820091,
+          "depth": 38,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1774ms at (2026-12-04 06:12:57) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        }
+      },
+      "ex/TeachingConcurrency/SimpleRegular": {
+        "java_tlc": {
+          "time_s": 1.5747,
+          "times": [
+            1.6287,
+            1.5747
+          ],
+          "rss_mb": 1269.8,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 277726,
+          "generated": 1454776,
+          "depth": 25,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1412ms at (2026-12-04 15:13:00) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlc_rs": {
+          "time_s": 0.6667,
+          "times": [
+            0.6667,
+            0.6677
+          ],
+          "rss_mb": 42.3,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 277726,
+          "generated": 1454776,
+          "depth": 25,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 623ms at (2026-12-04 06:13:02) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "everystate": {
+          "time_s": 0.5165,
+          "times": [
+            0.5669,
+            0.5165
+          ],
+          "rss_mb": 191.8,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 277726,
+          "generated": 1454776,
+          "depth": 25,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 478ms at (2026-12-04 06:13:04) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        }
+      }
+    }
+  }
+}

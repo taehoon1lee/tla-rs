@@ -110,7 +110,9 @@ optimizations are not reflected):
 | SimpleRegular | 2.7 s | 1.0 s | 0.7 s | 0.6 s |
 
 Details of every optimization, including the rejected ones, are in [`loop/PERF.md`](loop/PERF.md) and
-[`loop/PERF_RESEARCH.md`](loop/PERF_RESEARCH.md).
+[`loop/PERF_RESEARCH.md`](loop/PERF_RESEARCH.md). Side-by-side benchmarks and 364-model compatibility comparisons
+against Java TLC and other Rust ports (`everystate`, `tlx`, `fabracht/tla-rs`) are documented in
+[`docs/BENCHMARK_COMPARISON.md`](docs/BENCHMARK_COMPARISON.md).
 
 ## Getting Started
 

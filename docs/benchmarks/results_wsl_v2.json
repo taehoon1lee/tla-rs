@@ -1,0 +1,1537 @@
+{
+  "single_worker": {
+    "ex/SlidingPuzzles/SlidingPuzzles": {
+      "java_tlc": {
+        "time_s": 1.8787,
+        "times": [
+          3.1051,
+          1.8787
+        ],
+        "rss_mb": 550.4,
+        "rc": 12,
+        "status": "RAN",
+        "distinct": 24005,
+        "generated": 81561,
+        "depth": 117,
+        "verdict": "violation:KlotskiGoal",
+        "err_tail": "@!@!@ENDMSG 2194 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2255ms at (2026-12-04 15:14:56) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 1.2106,
+        "times": [
+          1.2106,
+          1.2513
+        ],
+        "rss_mb": 15.5,
+        "rc": 12,
+        "status": "RAN",
+        "distinct": 24005,
+        "generated": 81561,
+        "depth": 117,
+        "verdict": "violation:KlotskiGoal",
+        "err_tail": "@!@!@ENDMSG 2194 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1204ms at (2026-12-04 06:14:59) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlx": {
+        "time_s": 1.9992,
+        "times": [
+          1.9992,
+          2.2822
+        ],
+        "rss_mb": 95.6,
+        "rc": 12,
+        "status": "RAN",
+        "distinct": 24005,
+        "generated": 81561,
+        "depth": 117,
+        "verdict": "violation:KlotskiGoal",
+        "err_tail": "@!@!@ENDMSG 2194 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1979ms at (2026-12-04 15:15:02) | @!@!@ENDMSG 2186 @!@!@",
+        "cold_s": 1.9992,
+        "warm_s": 2.2822,
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 1.0898,
+        "times": [
+          1.1302,
+          1.0898
+        ],
+        "rss_mb": 26.8,
+        "rc": 12,
+        "status": "RAN",
+        "distinct": 24005,
+        "generated": 81561,
+        "depth": 117,
+        "verdict": "violation:KlotskiGoal",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1117ms at (2026-12-04 06:15:05) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      }
+    },
+    "ex/TeachingConcurrency/SimpleRegular": {
+      "java_tlc": {
+        "time_s": 4.8048,
+        "times": [
+          4.8048,
+          5.2963
+        ],
+        "rss_mb": 1261.6,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 277726,
+        "generated": 1454776,
+        "depth": 25,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 4605ms at (2026-12-04 15:15:11) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 2.0996,
+        "times": [
+          2.0996,
+          2.2217
+        ],
+        "rss_mb": 43.8,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 277726,
+        "generated": 1454776,
+        "depth": 25,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2077ms at (2026-12-04 06:15:19) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlx": {
+        "time_s": 0.6662,
+        "times": [
+          0.6662,
+          0.8087
+        ],
+        "rss_mb": 74.9,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 277726,
+        "generated": 1454776,
+        "depth": 25,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 655ms at (2026-12-04 15:15:22) | @!@!@ENDMSG 2186 @!@!@",
+        "cold_s": 0.6662,
+        "warm_s": 0.8087,
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 2.0972,
+        "times": [
+          2.3992,
+          2.0972
+        ],
+        "rss_mb": 56.5,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 277726,
+        "generated": 1454776,
+        "depth": 25,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2394ms at (2026-12-04 06:15:25) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      }
+    },
+    "ex/Disruptor/MCDisruptor_MPMC": {
+      "java_tlc": {
+        "time_s": 4.3007,
+        "times": [
+          4.6443,
+          4.3007
+        ],
+        "rss_mb": 1196.2,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 112929,
+        "generated": 422781,
+        "depth": 81,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 4473ms at (2026-12-04 15:15:32) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 2.0577,
+        "times": [
+          2.0577,
+          2.1189
+        ],
+        "rss_mb": 15.5,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 112929,
+        "generated": 422781,
+        "depth": 81,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2047ms at (2026-12-04 06:15:38) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlx": {
+        "time_s": 0.3035,
+        "times": [
+          0.3237,
+          0.3035
+        ],
+        "rss_mb": 108.5,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 112929,
+        "generated": 422781,
+        "depth": 81,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 309ms at (2026-12-04 15:15:40) | @!@!@ENDMSG 2186 @!@!@",
+        "cold_s": 0.3237,
+        "warm_s": 0.3035,
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 2.0579,
+        "times": [
+          2.4652,
+          2.0579
+        ],
+        "rss_mb": 26.8,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 112929,
+        "generated": 422781,
+        "depth": 81,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2457ms at (2026-12-04 06:15:43) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      }
+    },
+    "ex/FlashProtocol/MCFlashWithMutexLive": {
+      "java_tlc": {
+        "time_s": 13.1829,
+        "times": [
+          13.1829
+        ],
+        "rss_mb": 2218.2,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 8096,
+        "generated": 30196,
+        "depth": 21,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 12975ms at (2026-12-04 15:15:58) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 0.8277,
+        "times": [
+          0.8277,
+          0.9905
+        ],
+        "rss_mb": 58.0,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 8096,
+        "generated": 30196,
+        "depth": 21,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 810ms at (2026-12-04 06:15:59) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlx": {
+        "time_s": 0.3037,
+        "times": [
+          0.344,
+          0.3037
+        ],
+        "rss_mb": 186.0,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 8096,
+        "generated": 30196,
+        "depth": 21,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 330ms at (2026-12-04 15:16:01) | @!@!@ENDMSG 2186 @!@!@",
+        "cold_s": 0.344,
+        "warm_s": 0.3037,
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 0.2223,
+        "times": [
+          0.2223,
+          0.2223
+        ],
+        "rss_mb": 26.7,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 8096,
+        "generated": 30196,
+        "depth": 21,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 214ms at (2026-12-04 06:16:01) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      }
+    },
+    "ex/ewd998/EWD998Small": {
+      "java_tlc": {
+        "time_s": 28.7236,
+        "times": [
+          28.7236
+        ],
+        "rss_mb": 2365.7,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 1520618,
+        "generated": 11238019,
+        "depth": 59,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 28494ms at (2026-12-04 15:16:30) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 19.8414,
+        "times": [
+          19.8414
+        ],
+        "rss_mb": 177.2,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 1520618,
+        "generated": 11238019,
+        "depth": 59,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 19813ms at (2026-12-04 06:16:50) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlx": {
+        "time_s": 7.019,
+        "times": [
+          7.02,
+          7.019
+        ],
+        "rss_mb": 177.5,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 1520618,
+        "generated": 11238019,
+        "depth": 59,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 6992ms at (2026-12-04 15:16:57) | @!@!@ENDMSG 2186 @!@!@",
+        "cold_s": 7.02,
+        "warm_s": 7.019,
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 22.29,
+        "times": [
+          22.29
+        ],
+        "rss_mb": 117.0,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 1520618,
+        "generated": 11238019,
+        "depth": 59,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 22270ms at (2026-12-04 06:17:26) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      }
+    },
+    "ex/lamport_mutex/MCLamportMutex": {
+      "java_tlc": {
+        "time_s": 13.4148,
+        "times": [
+          13.4148
+        ],
+        "rss_mb": 2332.8,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 724274,
+        "generated": 2729079,
+        "depth": 61,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 13199ms at (2026-12-04 15:17:40) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 8.9365,
+        "times": [
+          8.9365
+        ],
+        "rss_mb": 100.6,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 724274,
+        "generated": 2729079,
+        "depth": 61,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 8912ms at (2026-12-04 06:17:49) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlx": {
+        "time_s": 3.6104,
+        "times": [
+          3.772,
+          3.6104
+        ],
+        "rss_mb": 145.1,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 724274,
+        "generated": 2729079,
+        "depth": 61,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 3765ms at (2026-12-04 15:17:53) | @!@!@ENDMSG 2186 @!@!@",
+        "cold_s": 3.772,
+        "warm_s": 3.6104,
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 8.6927,
+        "times": [
+          8.6927
+        ],
+        "rss_mb": 117.2,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 724274,
+        "generated": 2729079,
+        "depth": 61,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 8673ms at (2026-12-04 06:18:05) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      }
+    },
+    "ex/btree/MCbtree": {
+      "java_tlc": {
+        "time_s": 28.1007,
+        "times": [
+          28.1007
+        ],
+        "rss_mb": 2246.5,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 374727,
+        "generated": 2820091,
+        "depth": 38,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 27895ms at (2026-12-04 15:18:33) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 6.738,
+        "times": [
+          6.738
+        ],
+        "rss_mb": 59.3,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 374727,
+        "generated": 2820091,
+        "depth": 38,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 6717ms at (2026-12-04 06:18:40) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlx": {
+        "time_s": 2.5026,
+        "times": [
+          2.5026,
+          2.5442
+        ],
+        "rss_mb": 235.7,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 374727,
+        "generated": 2820091,
+        "depth": 38,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2490ms at (2026-12-04 15:18:42) | @!@!@ENDMSG 2186 @!@!@",
+        "cold_s": 2.5026,
+        "warm_s": 2.5442,
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 10.5096,
+        "times": [
+          10.5096
+        ],
+        "rss_mb": 46.2,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 374727,
+        "generated": 2820091,
+        "depth": 38,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 10503ms at (2026-12-04 06:18:55) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      }
+    },
+    "ex/Bakery-Boulangerie/MCBakery": {
+      "java_tlc": {
+        "time_s": 9.8041,
+        "times": [
+          9.8041
+        ],
+        "rss_mb": 2226.8,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 655200,
+        "generated": 3403584,
+        "depth": 1,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 9590ms at (2026-12-04 15:19:05) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 4.679,
+        "times": [
+          4.679,
+          4.7807
+        ],
+        "rss_mb": 185.8,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 655200,
+        "generated": 3403584,
+        "depth": 1,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 4650ms at (2026-12-04 06:19:10) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlx": {
+        "time_s": 1.0492,
+        "times": [
+          1.1305,
+          1.0492
+        ],
+        "rss_mb": 157.6,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 655200,
+        "generated": 3403584,
+        "depth": 1,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1126ms at (2026-12-04 15:19:16) | @!@!@ENDMSG 2186 @!@!@",
+        "cold_s": 1.1305,
+        "warm_s": 1.0492,
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 6.2929,
+        "times": [
+          6.2929
+        ],
+        "rss_mb": 90.3,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 655200,
+        "generated": 3403584,
+        "depth": 1,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 6274ms at (2026-12-04 06:19:23) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      }
+    },
+    "ex/byzpaxos/VoteProof": {
+      "java_tlc": {
+        "time_s": 10.9533,
+        "times": [
+          10.9533
+        ],
+        "rss_mb": 2189.4,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 6962,
+        "generated": 318877,
+        "depth": 14,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 10754ms at (2026-12-04 15:19:34) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 3.1064,
+        "times": [
+          3.1064,
+          3.2481
+        ],
+        "rss_mb": 47.6,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 6962,
+        "generated": 318877,
+        "depth": 14,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 3082ms at (2026-12-04 06:19:37) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlx": {
+        "time_s": 0.3838,
+        "times": [
+          0.3844,
+          0.3838
+        ],
+        "rss_mb": 259.6,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 6962,
+        "generated": 318877,
+        "depth": 14,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 373ms at (2026-12-04 15:19:41) | @!@!@ENDMSG 2186 @!@!@",
+        "cold_s": 0.3844,
+        "warm_s": 0.3838,
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 5.0228,
+        "times": [
+          5.0228
+        ],
+        "rss_mb": 21.3,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 6962,
+        "generated": 318877,
+        "depth": 14,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 5003ms at (2026-12-04 06:19:46) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      }
+    },
+    "ex/SpanningTree/SpanTreeRandom": {
+      "java_tlc": {
+        "time_s": 5.2466,
+        "times": [
+          5.2466
+        ],
+        "rss_mb": 1189.5,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 18951,
+        "generated": 234083,
+        "depth": 6,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 5087ms at (2026-12-04 15:19:51) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 1.3314,
+        "times": [
+          1.352,
+          1.3314
+        ],
+        "rss_mb": 52.8,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 18951,
+        "generated": 234083,
+        "depth": 6,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1331ms at (2026-12-04 06:19:53) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 2.522,
+        "times": [
+          2.5617,
+          2.522
+        ],
+        "rss_mb": 70.9,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 65396,
+        "generated": 1044320,
+        "depth": 6,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2554ms at (2026-12-04 06:19:58) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "MISMATCH(65396!=18951)"
+      },
+      "tlx": {
+        "time_s": 0.2021,
+        "times": [
+          0.225,
+          0.2021
+        ],
+        "rss_mb": 79.9,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 18951,
+        "generated": 234083,
+        "depth": 6,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 199ms at (2026-12-04 15:35:49) | @!@!@ENDMSG 2186 @!@!@",
+        "cold_s": 0.225,
+        "warm_s": 0.2021,
+        "check": "OK"
+      }
+    },
+    "ex/KeyValueStore/MCKVsnap": {
+      "java_tlc": {
+        "time_s": 12.0032,
+        "times": [
+          12.0032
+        ],
+        "rss_mb": 2175.6,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 32293,
+        "generated": 63082,
+        "depth": 13,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 11795ms at (2026-12-04 15:20:13) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 3.2071,
+        "times": [
+          3.3904,
+          3.2071
+        ],
+        "rss_mb": 314.7,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 32293,
+        "generated": 63082,
+        "depth": 13,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 3327ms at (2026-12-04 06:20:16) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlx": {
+        "time_s": 4.621,
+        "times": [
+          4.662,
+          4.621
+        ],
+        "rss_mb": 105.9,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 32293,
+        "generated": 63082,
+        "depth": 13,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 4648ms at (2026-12-04 15:20:24) | @!@!@ENDMSG 2186 @!@!@",
+        "cold_s": 4.662,
+        "warm_s": 4.621,
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 5.6074,
+        "times": [
+          5.6074
+        ],
+        "rss_mb": 73.2,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 32293,
+        "generated": 63082,
+        "depth": 13,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 5559ms at (2026-12-04 06:20:34) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      }
+    },
+    "ex/allocator/AllocatorImplementation": {
+      "java_tlc": {
+        "time_s": 9.3821,
+        "times": [
+          9.3821
+        ],
+        "rss_mb": 2152.0,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 17701,
+        "generated": 64414,
+        "depth": 16,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 9173ms at (2026-12-04 15:20:44) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 3.4492,
+        "times": [
+          3.4492,
+          3.5098
+        ],
+        "rss_mb": 117.6,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 17701,
+        "generated": 64414,
+        "depth": 16,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 3432ms at (2026-12-04 06:20:47) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlx": {
+        "time_s": 0.8273,
+        "times": [
+          0.8478,
+          0.8273
+        ],
+        "rss_mb": 143.9,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 17701,
+        "generated": 64414,
+        "depth": 16,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 827ms at (2026-12-04 15:20:52) | @!@!@ENDMSG 2186 @!@!@",
+        "cold_s": 0.8478,
+        "warm_s": 0.8273,
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 2.3192,
+        "times": [
+          2.3192,
+          2.3396
+        ],
+        "rss_mb": 38.3,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 17701,
+        "generated": 64414,
+        "depth": 16,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2312ms at (2026-12-04 06:20:55) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      }
+    },
+    "ex/bcastByz/bcastByz": {
+      "java_tlc": {
+        "time_s": 13.6969,
+        "times": [
+          13.6969
+        ],
+        "rss_mb": 2228.6,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 14424,
+        "generated": 227344,
+        "depth": 7,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 13487ms at (2026-12-04 15:21:11) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 2.3598,
+        "times": [
+          2.3598,
+          2.36
+        ],
+        "rss_mb": 50.3,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 14424,
+        "generated": 227344,
+        "depth": 7,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2350ms at (2026-12-04 06:21:13) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlx": {
+        "time_s": 0.9081,
+        "times": [
+          0.929,
+          0.9081
+        ],
+        "rss_mb": 89.8,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 14424,
+        "generated": 227344,
+        "depth": 7,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 917ms at (2026-12-04 15:21:16) | @!@!@ENDMSG 2186 @!@!@",
+        "cold_s": 0.929,
+        "warm_s": 0.9081,
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 1.1297,
+        "times": [
+          1.1297,
+          1.1298
+        ],
+        "rss_mb": 37.3,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 14424,
+        "generated": 227344,
+        "depth": 7,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1107ms at (2026-12-04 06:21:18) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      }
+    },
+    "ex/YoYo/YoYoAllGraphs": {
+      "java_tlc": {
+        "time_s": 6.3747,
+        "times": [
+          6.3747
+        ],
+        "rss_mb": 1453.8,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 26731,
+        "generated": 48535,
+        "depth": 39,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 6198ms at (2026-12-04 15:21:26) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 3.1264,
+        "times": [
+          3.1464,
+          3.1264
+        ],
+        "rss_mb": 48.4,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 26731,
+        "generated": 48535,
+        "depth": 39,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 3134ms at (2026-12-04 06:21:29) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlx": {
+        "time_s": 0.7872,
+        "times": [
+          0.7872,
+          0.8279
+        ],
+        "rss_mb": 256.1,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 26731,
+        "generated": 48535,
+        "depth": 39,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 762ms at (2026-12-04 15:21:33) | @!@!@ENDMSG 2186 @!@!@",
+        "cold_s": 0.7872,
+        "warm_s": 0.8279,
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 2.1188,
+        "times": [
+          2.1782,
+          2.1188
+        ],
+        "rss_mb": 37.1,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 26731,
+        "generated": 48535,
+        "depth": 39,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2153ms at (2026-12-04 06:21:36) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      }
+    },
+    "ex/MultiCarElevator/ElevatorLivenessMedium": {
+      "java_tlc": {
+        "time_s": 12.4057,
+        "times": [
+          12.4057
+        ],
+        "rss_mb": 2173.7,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 4122,
+        "generated": 14296,
+        "depth": 36,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 12209ms at (2026-12-04 15:21:50) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlc_rs": {
+        "time_s": 1.1902,
+        "times": [
+          1.1902,
+          1.2113
+        ],
+        "rss_mb": 27.0,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 4122,
+        "generated": 14296,
+        "depth": 36,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1175ms at (2026-12-04 06:21:52) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      },
+      "tlx": {
+        "time_s": 0.182,
+        "times": [
+          0.2021,
+          0.182
+        ],
+        "rss_mb": 144.2,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 4122,
+        "generated": 14296,
+        "depth": 36,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 180ms at (2026-12-04 15:21:53) | @!@!@ENDMSG 2186 @!@!@",
+        "cold_s": 0.2021,
+        "warm_s": 0.182,
+        "check": "OK"
+      },
+      "everystate": {
+        "time_s": 1.7955,
+        "times": [
+          1.8357,
+          1.7955
+        ],
+        "rss_mb": 22.9,
+        "rc": 0,
+        "status": "RAN",
+        "distinct": 4122,
+        "generated": 14296,
+        "depth": 36,
+        "verdict": "pass",
+        "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1813ms at (2026-12-04 06:21:55) | @!@!@ENDMSG 2186 @!@!@",
+        "check": "OK"
+      }
+    }
+  },
+  "multi_worker": {
+    "4": {
+      "ex/ewd998/EWD998Small": {
+        "java_tlc": {
+          "time_s": 11.6005,
+          "times": [
+            11.6005
+          ],
+          "rss_mb": 2445.8,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 1520618,
+          "generated": 11238019,
+          "depth": 59,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 11362ms at (2026-12-04 15:22:08) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlc_rs": {
+          "time_s": 6.0525,
+          "times": [
+            6.0525
+          ],
+          "rss_mb": 212.1,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 1520618,
+          "generated": 11238019,
+          "depth": 59,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 6025ms at (2026-12-04 06:22:15) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlx": {
+          "time_s": 2.2393,
+          "times": [
+            2.2393
+          ],
+          "rss_mb": 197.1,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 1520618,
+          "generated": 11238019,
+          "depth": 59,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2218ms at (2026-12-04 15:22:17) | @!@!@ENDMSG 2186 @!@!@",
+          "cold_s": 2.2393,
+          "warm_s": null,
+          "check": "OK"
+        },
+        "everystate": {
+          "time_s": 7.2816,
+          "times": [
+            7.2816
+          ],
+          "rss_mb": 206.8,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 1520618,
+          "generated": 11238019,
+          "depth": 59,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 7275ms at (2026-12-04 06:22:24) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        }
+      },
+      "ex/lamport_mutex/MCLamportMutex": {
+        "java_tlc": {
+          "time_s": 5.7375,
+          "times": [
+            5.7375
+          ],
+          "rss_mb": 2333.0,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 724274,
+          "generated": 2729079,
+          "depth": 61,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 5509ms at (2026-12-04 15:22:30) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlc_rs": {
+          "time_s": 2.9647,
+          "times": [
+            2.9647,
+            2.9651
+          ],
+          "rss_mb": 45.4,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 724274,
+          "generated": 2729079,
+          "depth": 61,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2942ms at (2026-12-04 06:22:33) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlx": {
+          "time_s": 1.0897,
+          "times": [
+            1.0897
+          ],
+          "rss_mb": 161.8,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 724274,
+          "generated": 2729079,
+          "depth": 61,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1067ms at (2026-12-04 15:22:37) | @!@!@ENDMSG 2186 @!@!@",
+          "cold_s": 1.0897,
+          "warm_s": null,
+          "check": "OK"
+        },
+        "everystate": {
+          "time_s": 2.5812,
+          "times": [
+            2.602,
+            2.5812
+          ],
+          "rss_mb": 143.0,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 724274,
+          "generated": 2729079,
+          "depth": 61,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2587ms at (2026-12-04 06:22:40) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        }
+      },
+      "ex/btree/MCbtree": {
+        "java_tlc": {
+          "time_s": 8.8832,
+          "times": [
+            8.8832
+          ],
+          "rss_mb": 2293.9,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 374727,
+          "generated": 2820091,
+          "depth": 38,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 8667ms at (2026-12-04 15:22:51) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlc_rs": {
+          "time_s": 2.4001,
+          "times": [
+            2.4001,
+            2.4411
+          ],
+          "rss_mb": 89.6,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 374727,
+          "generated": 2820091,
+          "depth": 38,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2386ms at (2026-12-04 06:22:53) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlx": {
+          "time_s": 0.9893,
+          "times": [
+            0.9893
+          ],
+          "rss_mb": 225.1,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 374727,
+          "generated": 2820091,
+          "depth": 38,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 968ms at (2026-12-04 15:22:57) | @!@!@ENDMSG 2186 @!@!@",
+          "cold_s": 0.9893,
+          "warm_s": null,
+          "check": "OK"
+        },
+        "everystate": {
+          "time_s": 3.0654,
+          "times": [
+            3.0654,
+            3.1466
+          ],
+          "rss_mb": 113.1,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 374727,
+          "generated": 2820091,
+          "depth": 38,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 3060ms at (2026-12-04 06:23:00) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        }
+      },
+      "ex/TeachingConcurrency/SimpleRegular": {
+        "java_tlc": {
+          "time_s": 2.8244,
+          "times": [
+            2.9706,
+            2.8244
+          ],
+          "rss_mb": 1261.4,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 277726,
+          "generated": 1454776,
+          "depth": 25,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 2807ms at (2026-12-04 15:23:06) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlc_rs": {
+          "time_s": 0.8472,
+          "times": [
+            0.8472,
+            0.8474
+          ],
+          "rss_mb": 34.5,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 277726,
+          "generated": 1454776,
+          "depth": 25,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 841ms at (2026-12-04 06:23:10) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlx": {
+          "time_s": 0.2222,
+          "times": [
+            0.2222
+          ],
+          "rss_mb": 81.6,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 277726,
+          "generated": 1454776,
+          "depth": 25,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 209ms at (2026-12-04 15:23:11) | @!@!@ENDMSG 2186 @!@!@",
+          "cold_s": 0.2222,
+          "warm_s": null,
+          "check": "OK"
+        },
+        "everystate": {
+          "time_s": 0.7872,
+          "times": [
+            0.8277,
+            0.7872
+          ],
+          "rss_mb": 155.8,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 277726,
+          "generated": 1454776,
+          "depth": 25,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 796ms at (2026-12-04 06:23:12) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        }
+      }
+    },
+    "8": {
+      "ex/ewd998/EWD998Small": {
+        "java_tlc": {
+          "time_s": 18.6215,
+          "times": [
+            18.6215
+          ],
+          "rss_mb": 2385.2,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 1520618,
+          "generated": 11238019,
+          "depth": 59,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 18403ms at (2026-12-04 15:23:31) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlc_rs": {
+          "time_s": 3.6742,
+          "times": [
+            3.7785,
+            3.6742
+          ],
+          "rss_mb": 207.1,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 1520618,
+          "generated": 11238019,
+          "depth": 59,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 3758ms at (2026-12-04 06:23:35) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlx": {
+          "time_s": 1.3323,
+          "times": [
+            1.3323
+          ],
+          "rss_mb": 214.1,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 1520618,
+          "generated": 11238019,
+          "depth": 59,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1318ms at (2026-12-04 15:23:40) | @!@!@ENDMSG 2186 @!@!@",
+          "cold_s": 1.3323,
+          "warm_s": null,
+          "check": "OK"
+        },
+        "everystate": {
+          "time_s": 4.1967,
+          "times": [
+            4.1967,
+            4.3186
+          ],
+          "rss_mb": 268.1,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 1520618,
+          "generated": 11238019,
+          "depth": 59,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 4180ms at (2026-12-04 06:23:44) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        }
+      },
+      "ex/lamport_mutex/MCLamportMutex": {
+        "java_tlc": {
+          "time_s": 9.475,
+          "times": [
+            9.475
+          ],
+          "rss_mb": 2361.3,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 724274,
+          "generated": 2729079,
+          "depth": 61,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 9258ms at (2026-12-04 15:23:58) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlc_rs": {
+          "time_s": 1.7955,
+          "times": [
+            1.7955,
+            1.8355
+          ],
+          "rss_mb": 47.3,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 724274,
+          "generated": 2729079,
+          "depth": 61,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1786ms at (2026-12-04 06:24:00) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlx": {
+          "time_s": 0.6056,
+          "times": [
+            0.6056
+          ],
+          "rss_mb": 208.3,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 724274,
+          "generated": 2729079,
+          "depth": 61,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 595ms at (2026-12-04 15:24:02) | @!@!@ENDMSG 2186 @!@!@",
+          "cold_s": 0.6056,
+          "warm_s": null,
+          "check": "OK"
+        },
+        "everystate": {
+          "time_s": 1.5334,
+          "times": [
+            1.5334,
+            1.595
+          ],
+          "rss_mb": 209.5,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 724274,
+          "generated": 2729079,
+          "depth": 61,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1513ms at (2026-12-04 06:24:04) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        }
+      },
+      "ex/btree/MCbtree": {
+        "java_tlc": {
+          "time_s": 6.1412,
+          "times": [
+            6.1412
+          ],
+          "rss_mb": 2298.4,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 374727,
+          "generated": 2820091,
+          "depth": 40,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 5934ms at (2026-12-04 15:24:11) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlc_rs": {
+          "time_s": 1.513,
+          "times": [
+            1.513,
+            1.5945
+          ],
+          "rss_mb": 93.3,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 374727,
+          "generated": 2820091,
+          "depth": 38,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1494ms at (2026-12-04 06:24:13) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlx": {
+          "time_s": 0.7478,
+          "times": [
+            0.7478
+          ],
+          "rss_mb": 244.3,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 374727,
+          "generated": 2820091,
+          "depth": 38,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 733ms at (2026-12-04 15:24:15) | @!@!@ENDMSG 2186 @!@!@",
+          "cold_s": 0.7478,
+          "warm_s": null,
+          "check": "OK"
+        },
+        "everystate": {
+          "time_s": 1.8157,
+          "times": [
+            1.8968,
+            1.8157
+          ],
+          "rss_mb": 162.0,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 374727,
+          "generated": 2820091,
+          "depth": 38,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 1888ms at (2026-12-04 06:24:17) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        }
+      },
+      "ex/TeachingConcurrency/SimpleRegular": {
+        "java_tlc": {
+          "time_s": 4.2571,
+          "times": [
+            4.3448,
+            4.2571
+          ],
+          "rss_mb": 1269.5,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 277726,
+          "generated": 1454776,
+          "depth": 25,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 4182ms at (2026-12-04 15:24:23) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlc_rs": {
+          "time_s": 0.6055,
+          "times": [
+            0.6055,
+            0.6255
+          ],
+          "rss_mb": 38.5,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 277726,
+          "generated": 1454776,
+          "depth": 25,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 585ms at (2026-12-04 06:24:28) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        },
+        "tlx": {
+          "time_s": 0.1618,
+          "times": [
+            0.1618
+          ],
+          "rss_mb": 95.1,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 277726,
+          "generated": 1454776,
+          "depth": 25,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 143ms at (2026-12-04 15:24:29) | @!@!@ENDMSG 2186 @!@!@",
+          "cold_s": 0.1618,
+          "warm_s": null,
+          "check": "OK"
+        },
+        "everystate": {
+          "time_s": 0.5047,
+          "times": [
+            0.5047,
+            0.5249
+          ],
+          "rss_mb": 233.4,
+          "rc": 0,
+          "status": "RAN",
+          "distinct": 277726,
+          "generated": 1454776,
+          "depth": 25,
+          "verdict": "pass",
+          "err_tail": "@!@!@ENDMSG 2268 @!@!@ | @!@!@STARTMSG 2186:0 @!@!@ | Finished in 480ms at (2026-12-04 06:24:30) | @!@!@ENDMSG 2186 @!@!@",
+          "check": "OK"
+        }
+      }
+    }
+  }
+}
