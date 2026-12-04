@@ -267,6 +267,8 @@ pub struct Ev {
     pub virt_ptr: Cell<usize>,
     /// max entries per definition in `dep_memo_put` (scaled down per worker thread)
     pub dep_memo_limit: Cell<usize>,
+    /// cached variable index list for static `UNCHANGED` expressions (empty substs only)
+    pub unchanged_cache: RefCell<HashMap<usize, Option<Rc<[u32]>>, std::hash::BuildHasherDefault<PtrHasher>>>,
 }
 
 const MAX_DEPTH: u32 = 3000;
@@ -419,6 +421,7 @@ impl Ev {
             virt: RefCell::new(Vec::new()),
             virt_ptr: Cell::new(0),
             dep_memo_limit: Cell::new(65_536),
+            unchanged_cache: RefCell::new(HashMap::default()),
         })
     }
 

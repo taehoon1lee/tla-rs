@@ -260,40 +260,30 @@ impl Ev {
 
     /// assign variable `i := v` (or check equality if already assigned) and continue
     fn assign_and_continue(&self, i: u32, v: Value, mode: Mode, buf: &Buf, k: &mut Cont) -> R<()> {
-        let cur = buf.borrow()[i as usize].clone();
-        match cur {
-            Value::Undef => {
-                self.epoch.set(self.epoch.get() + 1);
-                // Java binds the value as it is; it is normalized (enumerated) when it is fingerprinted or printed.  A power set
-                // too big to enumerate stays lazy here so that the failure happens where Java's does (the fingerprint).
-                // The same holds for a set enumeration whose elements cannot be compared (`{1, "a"}`).
-                let nv = if v.is_huge_subset() {
-                    v
-                } else {
-                    match v.normalize() {
-                        Ok(n) => n,
-                        Err(_) if v.contains_setu() => v,
-                        Err(e) => return Err(e),
-                    }
-                };
-                buf.borrow_mut()[i as usize] = nv;
-                let was = self.eval_only.get();
-                if !was && (mode == Mode::Init || self.warn.get()) && buf.borrow().iter().all(|x| !matches!(x, Value::Undef)) {
-                    // Java: getNextStates0 -> getNextStatesAllAssigned / getInitStates(acts, ps, ..) with `ps.allAssigned()`
-                    self.eval_only.set(true);
-                }
-                let r = k();
-                self.eval_only.set(was);
-                self.epoch.set(self.epoch.get() + 1);
-                buf.borrow_mut()[i as usize] = Value::Undef;
-                r
+        let is_undef = matches!(buf.borrow()[i as usize], Value::Undef);
+        if is_undef {
+            self.epoch.set(self.epoch.get() + 1);
+            // Java binds the value as it is; it is normalized (enumerated) when it is fingerprinted or printed.  A power set
+            // too big to enumerate stays lazy here so that the failure happens where Java's does (the fingerprint).
+            // The same holds for a set enumeration whose elements cannot be compared (`{1, "a"}`).
+            let nv = v.into_normalized_for_state()?;
+            buf.borrow_mut()[i as usize] = nv;
+            let was = self.eval_only.get();
+            if !was && (mode == Mode::Init || self.warn.get()) && buf.borrow().iter().all(|x| !matches!(x, Value::Undef)) {
+                // Java: getNextStates0 -> getNextStatesAllAssigned / getInitStates(acts, ps, ..) with `ps.allAssigned()`
+                self.eval_only.set(true);
             }
-            old => {
-                if old.eq_val(&v)? {
-                    k()
-                } else {
-                    Ok(())
-                }
+            let r = k();
+            self.eval_only.set(was);
+            self.epoch.set(self.epoch.get() + 1);
+            buf.borrow_mut()[i as usize] = Value::Undef;
+            r
+        } else {
+            let old = buf.borrow()[i as usize].clone();
+            if old.eq_val(&v)? {
+                k()
+            } else {
+                Ok(())
             }
         }
     }
@@ -470,10 +460,22 @@ impl Ev {
                 }
             }
             Node::Unchanged(inner) if mode == Mode::Next => {
+                if self.enabled_depth.get() == 0 && self.substs.borrow().is_empty() {
+                    if let Some(vars) = self.cached_unchanged_vars(inner) {
+                        let r = self.assign_unchanged_slice(&vars, s0, buf, k);
+                        return match r {
+                            Err(mut e) if self.tracking.get() => {
+                                crate::eval::push_frame(&mut e, Rc::as_ptr(inner) as usize);
+                                Err(e)
+                            }
+                            r => r,
+                        };
+                    }
+                }
                 let mut vars = vec![];
                 if self.unchanged_vars(inner, &mut vars) {
                     // Java: `CallStackTool.processUnchanged`: the operand is on the stack while the rest of the action is enumerated
-                    let r = self.assign_unchanged(&vars, 0, s0, buf, k);
+                    let r = self.assign_unchanged_slice(&vars, s0, buf, k);
                     return match r {
                         Err(mut e) if self.tracking.get() => {
                             crate::eval::push_frame(&mut e, Rc::as_ptr(inner) as usize);
@@ -503,9 +505,14 @@ impl Ev {
             Node::ActionSub { boxed: true, act, sub } if mode == Mode::Next => {
                 // [A]_v  ==  A \/ UNCHANGED v
                 self.enum_action(act, mode, s0, buf, k)?;
+                if self.enabled_depth.get() == 0 && self.substs.borrow().is_empty() {
+                    if let Some(vars) = self.cached_unchanged_vars(sub) {
+                        return self.assign_unchanged_slice(&vars, s0, buf, k);
+                    }
+                }
                 let mut vars = vec![];
                 if self.unchanged_vars(sub, &mut vars) {
-                    self.assign_unchanged(&vars, 0, s0, buf, k)
+                    self.assign_unchanged_slice(&vars, s0, buf, k)
                 } else {
                     // general subscript: v' = v
                     let cur = self.eval(sub, s0, &s0.to_vec())?;
@@ -1422,6 +1429,89 @@ to argument {}, which is not in the domain of the function.",
         } else {
             Ok(())
         }
+    }
+
+    /// Resolve static `UNCHANGED` variable list (no `Local` or `Decl`, no duplicate variables) and cache by node address.
+    fn cached_unchanged_vars(&self, ex: &Ex) -> Option<Rc<[u32]>> {
+        let key = Rc::as_ptr(ex) as usize;
+        if let Some(hit) = self.unchanged_cache.borrow().get(&key) {
+            return hit.clone();
+        }
+        fn collect(ex: &Ex, out: &mut Vec<u32>, depth: u32) -> bool {
+            if depth > 20 {
+                return false;
+            }
+            match &**ex {
+                Node::Var(i) => {
+                    if out.contains(i) {
+                        return false;
+                    }
+                    out.push(*i);
+                    true
+                }
+                Node::Tuple(es) => es.iter().all(|e| collect(e, out, depth + 1)),
+                Node::Call(d, args) if args.is_empty() && d.native.get().is_none() => match d.body.borrow().as_ref() {
+                    Some(b) => collect(b, out, depth + 1),
+                    None => false,
+                },
+                _ => false,
+            }
+        }
+        let mut vars = Vec::new();
+        let res = if collect(ex, &mut vars, 0) { Some(Rc::from(vars.into_boxed_slice())) } else { None };
+        self.unchanged_cache.borrow_mut().insert(key, res.clone());
+        res
+    }
+
+    fn assign_unchanged_slice(&self, vars: &[u32], s0: &[Value], buf: &Buf, k: &mut Cont) -> R<()> {
+        if vars.is_empty() {
+            return k();
+        }
+        let fast = {
+            let b = buf.borrow();
+            let mut seen_mask = 0u64;
+            let mut distinct = vars.len() <= 64;
+            if distinct {
+                for &i in vars {
+                    let idx = i as usize;
+                    if idx >= 64 || !matches!(b[idx], Value::Undef) || matches!(s0.get(idx), None | Some(Value::Undef)) {
+                        distinct = false;
+                        break;
+                    }
+                    let bit = 1u64 << idx;
+                    if (seen_mask & bit) != 0 {
+                        distinct = false;
+                        break;
+                    }
+                    seen_mask |= bit;
+                }
+            }
+            distinct
+        };
+        if !fast {
+            return self.assign_unchanged(vars, 0, s0, buf, k);
+        }
+        self.epoch.set(self.epoch.get() + 1);
+        let was_eval_only = self.eval_only.get();
+        {
+            let mut b = buf.borrow_mut();
+            for &i in vars {
+                b[i as usize] = s0[i as usize].clone();
+            }
+            if !was_eval_only && self.warn.get() && b.iter().all(|x| !matches!(x, Value::Undef)) {
+                self.eval_only.set(true);
+            }
+        }
+        let r = k();
+        self.eval_only.set(was_eval_only);
+        self.epoch.set(self.epoch.get() + 1);
+        {
+            let mut b = buf.borrow_mut();
+            for &i in vars {
+                b[i as usize] = Value::Undef;
+            }
+        }
+        r
     }
 
     fn assign_unchanged(&self, vars: &[u32], idx: usize, s0: &[Value], buf: &Buf, k: &mut Cont) -> R<()> {

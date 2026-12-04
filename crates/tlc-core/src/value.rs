@@ -1487,6 +1487,25 @@ impl Value {
                 }
                 return Ok(None);
             }
+            Value::Model(k) => {
+                let (mut lo, mut hi) = (0usize, dom.len());
+                while lo < hi {
+                    let mid = (lo + hi - 1) / 2; // Java: `Arrays.binarySearch` (inclusive upper bound) in `FcnRcdValue.select`
+                    let ord = match &dom[mid] {
+                        Value::Model(d) => match model_cmp_fast(*d, *k) {
+                            Some(o) => o,
+                            None => dom[mid].cmp_val(x)?,
+                        },
+                        other => other.cmp_val(x)?,
+                    };
+                    match ord {
+                        Ordering::Less => lo = mid + 1,
+                        Ordering::Greater => hi = mid,
+                        Ordering::Equal => return Ok(Some(mid)),
+                    }
+                }
+                return Ok(None);
+            }
             _ => {}
         }
         let (mut lo, mut hi) = (0usize, dom.len());
@@ -2197,6 +2216,48 @@ impl Value {
         Ok(())
     }
 
+    /// owned fast-path normalization: scalars and already-normalized tuples/functions return immediately with zero clones
+    #[inline]
+    pub fn into_normalized(self) -> R<Value> {
+        match self {
+            Value::Bool(_) | Value::Int(_) | Value::Str(_) | Value::Model(_) | Value::Undef => Ok(self),
+            Value::Tuple(t) if t.norm_ok.get() => Ok(Value::Tuple(t)),
+            Value::Fcn(f) if f.norm_ok.get() => Ok(Value::Fcn(f)),
+            Value::Interval(lo, hi) if hi >= lo => Ok(Value::Interval(lo, hi)),
+            other => other.normalize_owned(),
+        }
+    }
+
+    #[inline(never)]
+    fn normalize_owned(self) -> R<Value> {
+        self.normalize()
+    }
+
+    /// owned normalization for state variable assignment (`assign_and_continue`): keeps huge subsets and SetU intact
+    #[inline]
+    pub fn into_normalized_for_state(self) -> R<Value> {
+        match self {
+            Value::Bool(_) | Value::Int(_) | Value::Str(_) | Value::Model(_) | Value::Undef => Ok(self),
+            Value::Tuple(t) if t.norm_ok.get() => Ok(Value::Tuple(t)),
+            Value::Fcn(f) if f.norm_ok.get() => Ok(Value::Fcn(f)),
+            Value::Interval(lo, hi) if hi >= lo => Ok(Value::Interval(lo, hi)),
+            other => Self::normalize_for_state_slow(other),
+        }
+    }
+
+    #[inline(never)]
+    fn normalize_for_state_slow(v: Value) -> R<Value> {
+        if v.is_huge_subset() {
+            Ok(v)
+        } else {
+            match v.normalize() {
+                Ok(n) => Ok(n),
+                Err(_) if v.contains_setu() => Ok(v),
+                Err(e) => Err(e),
+            }
+        }
+    }
+
     /// bring a value into canonical (fully evaluated) form so it can be stored in a state
     pub fn normalize(&self) -> R<Value> {
         match self {
@@ -2857,7 +2918,7 @@ pub fn model_type(id: u32) -> Option<char> {
 /// What TLC's fingerprint of a string value sees of it: `FP64.Extend(fp, String)` mixes only the low byte of each UTF-16
 /// char (`(c ^ fp) & 0xFF`), so strings of the same length whose chars differ only in the high byte ("é" and
 /// "ǩ") have equal fingerprints.  The class is computed once per interned string.
-fn str_fp_class(id: u32) -> u64 {
+pub fn str_fp_class(id: u32) -> u64 {
     static CLASSES: [AtomicU64; ID_TABLE] = [const { AtomicU64::new(0) }; ID_TABLE];
     let slot = CLASSES.get(id as usize);
     if let Some(s) = slot {

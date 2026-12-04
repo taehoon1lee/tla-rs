@@ -9,6 +9,7 @@ use tlc_core::actions::Mode;
 use tlc_core::ec;
 use tlc_core::mp::{self, Reporter};
 use tlc_core::eval::LabelSpec;
+use tlc_core::flat::{FlatErr, FlatProg, FlatSchema, FlatWord, MAX_FLAT_VARS, MAX_FLAT_WORDS};
 use tlc_core::spec::{Setup, Top};
 use tlc_core::symmetry::{self, SymGroup};
 use tlc_core::value::*;
@@ -1824,6 +1825,9 @@ Reason:
         let mut succs: Vec<Vec<Value>> = vec![];
         let mut head = 0usize;
         self.bfs_start = std::time::Instant::now();
+        if let Some(res) = self.try_flat_bfs(&mut head) {
+            return res;
+        }
         while head < self.states.len() {
             // a level starts: with `-workers N` the rest of the search may be handed to the parallel search
             if self.par.is_some() && self.states[head].level != self.par_last_level {
@@ -2212,6 +2216,352 @@ Reason:
             self.final_liveness_check()?;
         }
         Ok(())
+    }
+
+    #[inline(never)]
+    fn try_flat_bfs(&mut self, head: &mut usize) -> Option<SR<()>> {
+        if self.states.is_empty()
+            || self.live
+            || self.uses_random
+            || self.opts.continue_after_error
+            || !self.perms.is_empty()
+            || self.setup.view.is_some()
+            || self.setup.alias.is_some()
+            || !self.setup.implied_actions.is_empty()
+            || !self.setup.action_constraints.is_empty()
+        {
+            return None;
+        }
+        let prog = self.try_build_flat()?;
+        self.run_flat_bfs(&prog, head)
+    }
+
+    #[inline(never)]
+    fn try_build_flat(&self) -> Option<FlatProg> {
+        let inits: Vec<&[Value]> = self.states.iter().map(|r| r.vals.as_slice()).collect();
+        let schema = FlatSchema::infer(&inits, self.setup)?;
+        let prog = FlatProg::compile(self.setup, schema)?;
+        if std::env::var_os("TLCRS_FLAT_DBG").is_some() {
+            eprintln!("FLAT: compiled {} vars, {} words, {} locals", prog.schema.nvars, prog.schema.total_words, prog.nlocals);
+        }
+        Some(prog)
+    }
+
+    #[inline(never)]
+    fn run_flat_bfs(&mut self, prog: &FlatProg, head: &mut usize) -> Option<SR<()>> {
+        use std::collections::VecDeque;
+        let w = prog.schema.total_words;
+        let nvars = prog.schema.nvars;
+        #[cfg(feature = "jit")]
+        let jit = tlc_core::jit::JitProg::compile(prog);
+        #[cfg(feature = "jit")]
+        if std::env::var_os("TLCRS_FLAT_DBG").is_some() {
+            eprintln!("JIT: active={}", jit.is_some());
+        }
+        let mut q_words: VecDeque<FlatWord> = VecDeque::with_capacity(self.states.len() * w);
+        let mut q_fps: VecDeque<u64> = VecDeque::with_capacity(self.states.len() * nvars);
+        let mut q_idx: VecDeque<u32> = VecDeque::with_capacity(self.states.len());
+        let mut tmp_words = [FlatWord::UNDEF; MAX_FLAT_WORDS];
+        let mut tmp_fps = [0u64; MAX_FLAT_VARS];
+        for (i, r) in self.states.iter().enumerate() {
+            if !prog.schema.encode_state(&r.vals, &mut tmp_words[..w]) {
+                return None;
+            }
+            prog.schema.compute_var_fps(&tmp_words[..w], &mut tmp_fps[..nvars]);
+            q_words.extend(&tmp_words[..w]);
+            q_fps.extend(&tmp_fps[..nvars]);
+            q_idx.push_back(i as u32);
+        }
+
+        let mut cur_words = [FlatWord::UNDEF; MAX_FLAT_WORDS];
+        let mut cur_fps = [0u64; MAX_FLAT_VARS];
+        let mut succ_fps = [0u64; MAX_FLAT_VARS];
+        let mut succ_words: Vec<FlatWord> = Vec::with_capacity(w * 16);
+        let mut succ_dirty: Vec<u64> = Vec::with_capacity(16);
+
+        while let Some(&front_idx) = q_idx.front() {
+            let si = front_idx as usize;
+            let cur_level = self.states[si].level;
+            if self.par.is_some() && cur_level != self.par_last_level {
+                self.par_last_level = cur_level;
+                #[cfg(feature = "jit")]
+                let handed = self.try_parallel_flat(prog, jit.as_ref(), &mut q_words, &mut q_fps, q_idx.len(), cur_level);
+                #[cfg(not(feature = "jit"))]
+                let handed = self.try_parallel_flat(prog, &mut q_words, &mut q_fps, q_idx.len(), cur_level);
+                if handed {
+                    self.flush_output();
+                    return Some(Ok(()));
+                }
+            }
+            q_idx.pop_front();
+            for x in cur_words[..w].iter_mut() {
+                *x = q_words.pop_front().unwrap();
+            }
+            for x in cur_fps[..nvars].iter_mut() {
+                *x = q_fps.pop_front().unwrap();
+            }
+            self.cur_head = Some(si);
+            self.set_counters(cur_level as i64, q_idx.len() as i64);
+
+            succ_words.clear();
+            succ_dirty.clear();
+            #[cfg(feature = "jit")]
+            let next_res = match &jit {
+                Some(j) => j.enum_next(prog, &cur_words[..w], &mut succ_words, &mut succ_dirty),
+                None => prog.enum_next(&cur_words[..w], &mut succ_words, &mut succ_dirty),
+            };
+            #[cfg(not(feature = "jit"))]
+            let next_res = prog.enum_next(&cur_words[..w], &mut succ_words, &mut succ_dirty);
+            let nsucc = match next_res {
+                Ok(n) => n,
+                Err(FlatErr::Fallback) => {
+                    if self.states[si].vals.is_empty() {
+                        self.states[si].vals = prog.schema.materialize(&cur_words[..w]);
+                    }
+                    for &qi in q_idx.iter() {
+                        let qi = qi as usize;
+                        for x in tmp_words[..w].iter_mut() {
+                            *x = q_words.pop_front().unwrap();
+                        }
+                        if self.states[qi].vals.is_empty() {
+                            self.states[qi].vals = prog.schema.materialize(&tmp_words[..w]);
+                        }
+                    }
+                    *head = si;
+                    return None;
+                }
+            };
+
+            if nsucc == 0 && self.opts.check_deadlock && self.setup.check_deadlock {
+                if self.states[si].vals.is_empty() {
+                    self.states[si].vals = prog.schema.materialize(&cur_words[..w]);
+                }
+                self.rep.error(ec::TLC_DEADLOCK_REACHED, "Deadlock reached.");
+                self.print_trace(si as u32);
+                self.post_after_trace(Some(si as u32), None);
+                self.stats(self.states.len() - si - 1);
+                return Some(Err(Stop::Exit(ec::exit_status::VIOLATION_DEADLOCK)));
+            }
+
+            let mut unseen_count: u32 = 0;
+            let mut cur_mat: Option<Vec<Value>> = None;
+            let ensure_cur = |cur_mat: &mut Option<Vec<Value>>, states: &[Rec]| -> Vec<Value> {
+                if let Some(v) = cur_mat {
+                    return v.clone();
+                }
+                let v = if !states[si].vals.is_empty() {
+                    states[si].vals.clone()
+                } else {
+                    prog.schema.materialize(&cur_words[..w])
+                };
+                *cur_mat = Some(v.clone());
+                v
+            };
+
+            for k in 0..nsucc {
+                let sw = &succ_words[k * w..(k + 1) * w];
+                let dirty = succ_dirty[k];
+                self.generated += 1;
+                self.set_counters(cur_level as i64 + 1, q_idx.len() as i64);
+
+                #[cfg(feature = "jit")]
+                let in_model_res = match &jit {
+                    Some(j) => j.check_conjs(prog, &prog.constraints, false, sw, dirty),
+                    None => prog.check_conjs(&prog.constraints, sw, dirty),
+                };
+                #[cfg(not(feature = "jit"))]
+                let in_model_res = prog.check_conjs(&prog.constraints, sw, dirty);
+                let in_model = match in_model_res {
+                    Ok(b) => b,
+                    Err(FlatErr::Fallback) => {
+                        let cur_v = ensure_cur(&mut cur_mat, &self.states);
+                        let st_v = prog.schema.materialize(sw);
+                        match self.in_model_from(&st_v, &cur_v) {
+                            Ok(b) => b,
+                            Err(e) => {
+                                if self.states[si].vals.is_empty() {
+                                    self.states[si].vals = cur_v;
+                                }
+                                let code = self.report_err(&e, ec::exit_status::FAILURE_SPEC_EVAL);
+                                self.print_trace(si as u32);
+                                return Some(Err(Stop::Exit(code)));
+                            }
+                        }
+                    }
+                };
+
+                if !in_model && !self.setup.invariants.is_empty() {
+                    #[cfg(feature = "jit")]
+                    let fast_ok = match &jit {
+                        Some(j) => matches!(j.check_conjs(prog, &prog.invariants, true, sw, dirty), Ok(true)),
+                        None => matches!(prog.check_conjs(&prog.invariants, sw, dirty), Ok(true)),
+                    };
+                    #[cfg(not(feature = "jit"))]
+                    let fast_ok = matches!(prog.check_conjs(&prog.invariants, sw, dirty), Ok(true));
+                    if !fast_ok {
+                        let cur_v = ensure_cur(&mut cur_mat, &self.states);
+                        let st_v = prog.schema.materialize(sw);
+                        match self.check_invariants_from(&st_v, &cur_v) {
+                            Ok(None) => {}
+                            Ok(Some(name)) => {
+                                if self.states[si].vals.is_empty() {
+                                    self.states[si].vals = cur_v;
+                                }
+                                self.flush_output();
+                                self.rep.error(ec::TLC_INVARIANT_VIOLATED_BEHAVIOR, &format!("Invariant {} is violated.", name));
+                                self.print_trace_ext(si as u32, &st_v);
+                                self.post_after_trace(Some(si as u32), Some(&st_v));
+                                self.stats(self.states.len() - si - 1);
+                                return Some(Err(Stop::Exit(ec::exit_status::VIOLATION_SAFETY)));
+                            }
+                            Err((e, name)) if is_eval_exception(e.code) && !e.not_ported => {
+                                if self.states[si].vals.is_empty() {
+                                    self.states[si].vals = cur_v;
+                                }
+                                self.flush_output();
+                                self.rep.error(ec::TLC_INVARIANT_EVALUATION_FAILED, &format!("Evaluating invariant {} failed.\n{}", name, e.java_message()));
+                                self.print_trace(si as u32);
+                                self.outdeg.push(unseen_count);
+                                self.outdeg_on_exit = true;
+                                return Some(Err(Stop::Exit(ec::exit_status::FAILURE_SAFETY_EVAL)));
+                            }
+                            Err((e, name)) => {
+                                if self.states[si].vals.is_empty() {
+                                    self.states[si].vals = cur_v;
+                                }
+                                self.flush_output();
+                                self.rep.error(ec::TLC_INVARIANT_EVALUATION_FAILED, &format!("Evaluating invariant {} failed.", name));
+                                let code = self.report_err(&e, ec::exit_status::FAILURE_SAFETY_EVAL);
+                                self.print_trace(si as u32);
+                                return Some(Err(Stop::Exit(if e.code == ec::TLC_VALUE_ASSERT_FAILED { code } else { ec::exit_status::FAILURE_SAFETY_EVAL })));
+                            }
+                        }
+                    }
+                }
+
+                if in_model {
+                    let fp = prog.schema.state_fp_incremental(sw, &cur_fps[..nvars], dirty, &mut succ_fps[..nvars]);
+                    if self.fps.insert(fp) {
+                        unseen_count += 1;
+                        let level = cur_level + 1;
+                        self.states.push(Rec { vals: Vec::new(), fp, parent: si as u32, level });
+                        if level > self.max_level {
+                            self.max_level = level;
+                        }
+                        let idx = self.states.len() - 1;
+                        #[cfg(feature = "jit")]
+                        let fast_ok = match &jit {
+                            Some(j) => matches!(j.check_conjs(prog, &prog.invariants, true, sw, dirty), Ok(true)),
+                            None => matches!(prog.check_conjs(&prog.invariants, sw, dirty), Ok(true)),
+                        };
+                        #[cfg(not(feature = "jit"))]
+                        let fast_ok = matches!(prog.check_conjs(&prog.invariants, sw, dirty), Ok(true));
+                        if !fast_ok {
+                            let cur_v = ensure_cur(&mut cur_mat, &self.states);
+                            let st_v = prog.schema.materialize(sw);
+                            self.states[idx].vals = st_v;
+                            match self.check_invariants_from(&self.states[idx].vals, &cur_v) {
+                                Ok(None) => {
+                                    if !self.keep_vals {
+                                        self.states[idx].vals.clear();
+                                    }
+                                }
+                                Ok(Some(name)) => {
+                                    if self.states[si].vals.is_empty() {
+                                        self.states[si].vals = cur_v;
+                                    }
+                                    self.flush_output();
+                                    self.rep.error(ec::TLC_INVARIANT_VIOLATED_BEHAVIOR, &format!("Invariant {} is violated.", name));
+                                    self.print_trace(idx as u32);
+                                    self.post_after_trace(Some(idx as u32), None);
+                                    let left = self.states.len() - si - 2;
+                                    self.stats(left);
+                                    return Some(Err(Stop::Exit(ec::exit_status::VIOLATION_SAFETY)));
+                                }
+                                Err((e, name)) => {
+                                    if self.states[si].vals.is_empty() {
+                                        self.states[si].vals = cur_v;
+                                    }
+                                    self.flush_output();
+                                    if is_eval_exception(e.code) && !e.fp_exc && !e.not_ported {
+                                        self.rep.error(ec::TLC_INVARIANT_EVALUATION_FAILED, &format!("Evaluating invariant {} failed.\n{}", name, e.java_message()));
+                                        self.print_trace(idx as u32);
+                                        let left = self.states.len() - si - 2;
+                                        self.stats(left);
+                                        self.outdeg.push(unseen_count);
+                                        self.outdeg_on_exit = true;
+                                        return Some(Err(Stop::Exit(ec::exit_status::FAILURE_SAFETY_EVAL)));
+                                    }
+                                    if e.fp_exc && !e.not_ported {
+                                        self.rep.error(ec::TLC_INVARIANT_EVALUATION_FAILED, &format!("Evaluating invariant {} failed.\n{}", name, e.msg));
+                                        self.print_trace(idx as u32);
+                                        let mut rest = ((k + 1)..nsucc).map(|j| prog.schema.materialize(&succ_words[j * w..(j + 1) * w]));
+                                        let code = self.replay_failed_invariant(&mut rest, si, cur_level);
+                                        return Some(Err(Stop::Exit(code)));
+                                    }
+                                    self.rep.error(ec::TLC_INVARIANT_EVALUATION_FAILED, &format!("Evaluating invariant {} failed.", name));
+                                    let code = self.report_err(&e, ec::exit_status::FAILURE_SAFETY_EVAL);
+                                    self.print_trace(idx as u32);
+                                    return Some(Err(Stop::Exit(if e.code == ec::TLC_VALUE_ASSERT_FAILED { code } else { ec::exit_status::FAILURE_SAFETY_EVAL })));
+                                }
+                            }
+                        }
+                        q_words.extend(sw);
+                        q_fps.extend(&succ_fps[..nvars]);
+                        q_idx.push_back(idx as u32);
+                    }
+                }
+            }
+            self.outdeg.push(unseen_count);
+        }
+        self.flush_output();
+        Some(Ok(()))
+    }
+
+    #[inline(never)]
+    fn try_parallel_flat(
+        &mut self,
+        prog: &FlatProg,
+        #[cfg(feature = "jit")]
+        jit: Option<&tlc_core::jit::JitProg>,
+        q_words: &mut std::collections::VecDeque<FlatWord>,
+        q_fps: &mut std::collections::VecDeque<u64>,
+        q_len: usize,
+        level: u32,
+    ) -> bool {
+        static FORCE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        let force = *FORCE.get_or_init(|| std::env::var_os("TLCRS_PAR_FORCE").is_some());
+        let (min_elapsed, min_frontier) = if force { (std::time::Duration::ZERO, 1) } else { (std::time::Duration::from_millis(200), 256) };
+        if self.par.is_none() || q_len < min_frontier || self.bfs_start.elapsed() < min_elapsed {
+            return false;
+        }
+        let frontier_words = q_words.make_contiguous().to_vec();
+        let frontier_fps = q_fps.make_contiguous().to_vec();
+        let out = par::explore_flat(par::FlatParams {
+            prog,
+            #[cfg(feature = "jit")]
+            jit,
+            workers: self.opts.workers,
+            check_deadlock: self.opts.check_deadlock && self.setup.check_deadlock,
+            frontier_words,
+            frontier_fps,
+            level,
+            seen: &self.fps,
+            base_max_level: self.max_level,
+        });
+        match out {
+            Some(o) => {
+                self.generated += o.generated;
+                self.par_distinct = Some(self.states.len() + o.new_distinct as usize);
+                self.max_level = self.max_level.max(o.max_level);
+                self.outdeg.extend(o.outdeg);
+                true
+            }
+            None => {
+                self.par = None;
+                false
+            }
+        }
     }
 
     /// With `-workers N`: explore everything reachable from the states `head..` (one whole level, none of them expanded yet) with

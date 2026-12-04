@@ -16,3 +16,4 @@ tlc-core = { workspace = true }
 
 [features]
 prof = ["tlc-core/prof"]
+jit = ["tlc-core/jit"]

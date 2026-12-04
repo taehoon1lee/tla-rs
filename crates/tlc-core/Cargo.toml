@@ -16,3 +16,5 @@ tla-sany = { workspace = true }
 [features]
 # sampling profiler hooks (diagnostics only)
 prof = []
+# optional pure-Rust baseline x86-64 JIT backend (Track B, off by default)
+jit = []

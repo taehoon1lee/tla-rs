@@ -26,6 +26,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering:
 use std::sync::{Arc, Barrier, Mutex, RwLock, RwLockReadGuard};
 use tlc_core::actions::Mode;
 use tlc_core::eval::{LabelBase, LabelSpec};
+use tlc_core::flat::{FlatProg, FlatWord, MAX_FLAT_VARS};
 use tlc_core::senc::{decode_state_pooled, encode_state_pooled, DomPool, WorkerDoms};
 use tlc_core::spec::Setup;
 use tlc_core::symmetry::{self, SymGroup};
@@ -548,6 +549,304 @@ fn expand<'g>(
         return None;
     }
     Some(())
+}
+
+// ---------------------------------------------------------------------------------------------- Flat parallel BFS
+
+pub(crate) struct FlatParams<'a> {
+    pub prog: &'a FlatProg,
+    #[cfg(feature = "jit")]
+    pub jit: Option<&'a tlc_core::jit::JitProg>,
+    pub workers: usize,
+    pub check_deadlock: bool,
+    pub frontier_words: Vec<FlatWord>,
+    pub frontier_fps: Vec<u64>,
+    pub level: u32,
+    pub seen: &'a FpSet,
+    pub base_max_level: u32,
+}
+
+struct FlatFrontier {
+    words: Vec<Vec<FlatWord>>,
+    fps: Vec<Vec<u64>>,
+    prefix: Vec<usize>,
+    w: usize,
+    nvars: usize,
+}
+
+impl FlatFrontier {
+    fn new(parts: Vec<(Vec<FlatWord>, Vec<u64>)>, w: usize, nvars: usize) -> FlatFrontier {
+        let mut words = Vec::with_capacity(parts.len());
+        let mut fps = Vec::with_capacity(parts.len());
+        let mut prefix = Vec::with_capacity(parts.len() + 1);
+        let mut n = 0usize;
+        for (pw, pf) in parts {
+            prefix.push(n);
+            n += pw.len() / w;
+            words.push(pw);
+            fps.push(pf);
+        }
+        prefix.push(n);
+        FlatFrontier { words, fps, prefix, w, nvars }
+    }
+
+    fn total(&self) -> usize {
+        self.prefix[self.prefix.len() - 1]
+    }
+
+    #[inline]
+    fn get(&self, i: usize) -> (&[FlatWord], &[u64]) {
+        let k = self.prefix.partition_point(|&p| p <= i) - 1;
+        let idx = i - self.prefix[k];
+        (
+            &self.words[k][idx * self.w..(idx + 1) * self.w],
+            &self.fps[k][idx * self.nvars..(idx + 1) * self.nvars],
+        )
+    }
+}
+
+struct FlatShared<'a> {
+    prog: &'a FlatProg,
+    #[cfg(feature = "jit")]
+    jit: Option<&'a tlc_core::jit::JitProg>,
+    nworkers: usize,
+    check_deadlock: bool,
+    fps: RwLock<AtomicFpTable>,
+    grow_mu: Mutex<()>,
+    need_grow: AtomicBool,
+    frontier: Mutex<Arc<FlatFrontier>>,
+    cursor: AtomicUsize,
+    level: AtomicU32,
+    max_level: AtomicU32,
+    abort: AtomicBool,
+    done: AtomicBool,
+    parts: Mutex<Vec<(Vec<FlatWord>, Vec<u64>)>>,
+    barrier: Barrier,
+    generated: AtomicU64,
+    distinct: AtomicU64,
+}
+
+impl FlatShared<'_> {
+    fn grow_fps(&self, expected_cap: usize) {
+        let _g = self.grow_mu.lock().unwrap();
+        let mut w = self.fps.write().unwrap();
+        if w.tab.len() == expected_cap {
+            w.grow();
+        }
+        self.need_grow.store(false, Release);
+    }
+
+    #[inline]
+    fn insert_with_guard<'g>(&'g self, guard: &mut Option<RwLockReadGuard<'g, AtomicFpTable>>, fp: u64) -> bool {
+        loop {
+            if self.need_grow.load(Acquire) {
+                drop(guard.take());
+                drop(self.grow_mu.lock().unwrap());
+                *guard = Some(self.fps.read().unwrap());
+            }
+            let g = guard.get_or_insert_with(|| self.fps.read().unwrap());
+            let cap = g.tab.len();
+            match g.try_insert(fp) {
+                TryInsert::Inserted => return true,
+                TryInsert::Present => return false,
+                TryInsert::Full => {
+                    self.need_grow.store(true, Release);
+                    drop(guard.take());
+                    self.grow_fps(cap);
+                    *guard = Some(self.fps.read().unwrap());
+                }
+            }
+        }
+    }
+}
+
+/// Explore all states reachable from `p.frontier_words` in parallel without per-worker SANY/Setup rebuilds.
+pub(crate) fn explore_flat(p: FlatParams) -> Option<Outcome> {
+    let n = p.workers.max(2);
+    let w = p.prog.schema.total_words;
+    let nvars = p.prog.schema.nvars;
+    let sh = FlatShared {
+        prog: p.prog,
+        #[cfg(feature = "jit")]
+        jit: p.jit,
+        nworkers: n,
+        check_deadlock: p.check_deadlock,
+        fps: RwLock::new(AtomicFpTable::from_seen(p.seen)),
+        grow_mu: Mutex::new(()),
+        need_grow: AtomicBool::new(false),
+        frontier: Mutex::new(Arc::new(FlatFrontier::new(vec![(p.frontier_words, p.frontier_fps)], w, nvars))),
+        cursor: AtomicUsize::new(0),
+        level: AtomicU32::new(p.level),
+        max_level: AtomicU32::new(p.base_max_level.max(p.level)),
+        abort: AtomicBool::new(false),
+        done: AtomicBool::new(false),
+        parts: Mutex::new(Vec::new()),
+        barrier: Barrier::new(n),
+        generated: AtomicU64::new(0),
+        distinct: AtomicU64::new(0),
+    };
+    let outs: Vec<Option<Vec<u32>>> = std::thread::scope(|s| {
+        let handles: Vec<_> = (0..n)
+            .map(|_| {
+                let sh = &sh;
+                std::thread::Builder::new().stack_size(WORKER_STACK).spawn_scoped(s, move || flat_worker_main(sh)).expect("spawn a flat search thread")
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().ok()).collect()
+    });
+    if sh.abort.load(SeqCst) || outs.iter().any(|o| o.is_none()) {
+        return None;
+    }
+    Some(Outcome {
+        generated: sh.generated.load(SeqCst),
+        new_distinct: sh.distinct.load(SeqCst),
+        max_level: sh.max_level.load(SeqCst),
+        outdeg: outs.into_iter().flatten().flatten().collect(),
+    })
+}
+
+fn flat_worker_main(sh: &FlatShared) -> Vec<u32> {
+    let w = sh.prog.schema.total_words;
+    let nvars = sh.prog.schema.nvars;
+    let mut loc = Local::default();
+    let mut succ_words = Vec::with_capacity(w * 16);
+    let mut succ_dirty = Vec::with_capacity(16);
+    let mut succ_fps = [0u64; MAX_FLAT_VARS];
+    loop {
+        let fr: Arc<FlatFrontier> = sh.frontier.lock().unwrap().clone();
+        let mut out_words = Vec::new();
+        let mut out_fps = Vec::new();
+        if !sh.abort.load(SeqCst) {
+            flat_process_level(sh, &fr, &mut out_words, &mut out_fps, &mut loc, &mut succ_words, &mut succ_dirty, &mut succ_fps[..nvars]);
+        }
+        sh.generated.fetch_add(std::mem::take(&mut loc.generated), SeqCst);
+        sh.distinct.fetch_add(std::mem::take(&mut loc.new_distinct), SeqCst);
+        sh.parts.lock().unwrap().push((out_words, out_fps));
+        if sh.barrier.wait().is_leader() {
+            let parts = std::mem::take(&mut *sh.parts.lock().unwrap());
+            let next = FlatFrontier::new(parts, w, nvars);
+            if sh.abort.load(SeqCst) || next.total() == 0 {
+                sh.done.store(true, SeqCst);
+            } else {
+                let level = sh.level.load(SeqCst) + 1;
+                sh.level.store(level, SeqCst);
+                sh.max_level.store(level, SeqCst);
+                sh.cursor.store(0, SeqCst);
+                *sh.frontier.lock().unwrap() = Arc::new(next);
+            }
+        }
+        sh.barrier.wait();
+        if sh.done.load(SeqCst) {
+            break;
+        }
+    }
+    loc.outdeg
+}
+
+#[allow(clippy::too_many_arguments)]
+fn flat_process_level(
+    sh: &FlatShared,
+    fr: &FlatFrontier,
+    out_words: &mut Vec<FlatWord>,
+    out_fps: &mut Vec<u64>,
+    loc: &mut Local,
+    succ_words: &mut Vec<FlatWord>,
+    succ_dirty: &mut Vec<u64>,
+    succ_fps: &mut [u64],
+) {
+    let prog = sh.prog;
+    let w = prog.schema.total_words;
+    let total = fr.total();
+    let chunk = (total / (sh.nworkers * 8)).clamp(1, 128);
+    let mut fp_guard = Some(sh.fps.read().unwrap());
+    while !sh.abort.load(Relaxed) {
+        let a = sh.cursor.fetch_add(chunk, Relaxed);
+        if a >= total {
+            break;
+        }
+        for i in a..(a + chunk).min(total) {
+            if sh.abort.load(Relaxed) {
+                break;
+            }
+            if sh.need_grow.load(Acquire) {
+                drop(fp_guard.take());
+                drop(sh.grow_mu.lock().unwrap());
+                fp_guard = Some(sh.fps.read().unwrap());
+            }
+            let (cur, cur_fps) = fr.get(i);
+            succ_words.clear();
+            succ_dirty.clear();
+            #[cfg(feature = "jit")]
+            let nsucc_res = match sh.jit {
+                Some(j) => j.enum_next(prog, cur, succ_words, succ_dirty),
+                None => prog.enum_next(cur, succ_words, succ_dirty),
+            };
+            #[cfg(not(feature = "jit"))]
+            let nsucc_res = prog.enum_next(cur, succ_words, succ_dirty);
+            let Ok(nsucc) = nsucc_res else {
+                sh.abort.store(true, SeqCst);
+                break;
+            };
+            if nsucc == 0 && sh.check_deadlock {
+                sh.abort.store(true, SeqCst);
+                break;
+            }
+            let mut unseen = 0u32;
+            for k in 0..nsucc {
+                let sw = &succ_words[k * w..(k + 1) * w];
+                let dirty = succ_dirty[k];
+                loc.generated += 1;
+                #[cfg(feature = "jit")]
+                let in_model_res = match sh.jit {
+                    Some(j) => j.check_conjs(prog, &prog.constraints, false, sw, dirty),
+                    None => prog.check_conjs(&prog.constraints, sw, dirty),
+                };
+                #[cfg(not(feature = "jit"))]
+                let in_model_res = prog.check_conjs(&prog.constraints, sw, dirty);
+                let Ok(in_model) = in_model_res else {
+                    sh.abort.store(true, SeqCst);
+                    break;
+                };
+                if !in_model {
+                    #[cfg(feature = "jit")]
+                    let inv_ok = match sh.jit {
+                        Some(j) => matches!(j.check_conjs(prog, &prog.invariants, true, sw, dirty), Ok(true)),
+                        None => matches!(prog.check_conjs(&prog.invariants, sw, dirty), Ok(true)),
+                    };
+                    #[cfg(not(feature = "jit"))]
+                    let inv_ok = matches!(prog.check_conjs(&prog.invariants, sw, dirty), Ok(true));
+                    if !prog.invariants.is_empty() && !inv_ok {
+                        sh.abort.store(true, SeqCst);
+                        break;
+                    }
+                    continue;
+                }
+                let fp = prog.schema.state_fp_incremental(sw, cur_fps, dirty, succ_fps);
+                if sh.insert_with_guard(&mut fp_guard, fp) {
+                    #[cfg(feature = "jit")]
+                    let inv_ok = match sh.jit {
+                        Some(j) => matches!(j.check_conjs(prog, &prog.invariants, true, sw, dirty), Ok(true)),
+                        None => matches!(prog.check_conjs(&prog.invariants, sw, dirty), Ok(true)),
+                    };
+                    #[cfg(not(feature = "jit"))]
+                    let inv_ok = matches!(prog.check_conjs(&prog.invariants, sw, dirty), Ok(true));
+                    if !inv_ok {
+                        sh.abort.store(true, SeqCst);
+                        break;
+                    }
+                    out_words.extend_from_slice(sw);
+                    out_fps.extend_from_slice(succ_fps);
+                    unseen += 1;
+                    loc.new_distinct += 1;
+                }
+            }
+            if sh.abort.load(Relaxed) {
+                break;
+            }
+            loc.outdeg.push(unseen);
+        }
+    }
+    drop(fp_guard);
 }
 
 #[cfg(test)]

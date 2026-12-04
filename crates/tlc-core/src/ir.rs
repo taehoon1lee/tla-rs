@@ -209,6 +209,7 @@ pub struct DepCache {
     pub substs: Substs,
 }
 
+#[derive(Clone)]
 pub enum OpRef {
     Def(Rc<CompiledDef>),
     Builtin(B),

@@ -22,3 +22,4 @@ tlc-check = { workspace = true }
 [features]
 # sampling profiler (diagnostics only, see src/sprof.rs)
 sprof = []
+jit = ["tlc-check/jit"]

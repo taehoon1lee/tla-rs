@@ -20,6 +20,9 @@ pub mod config;
 pub mod deps;
 pub mod ec;
 pub mod eval;
+pub mod flat;
+#[cfg(feature = "jit")]
+pub mod jit;
 pub mod liveness;
 pub mod ir;
 pub mod memo;
