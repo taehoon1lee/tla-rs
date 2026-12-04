@@ -26,7 +26,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering:
 use std::sync::{Arc, Barrier, Mutex, RwLock, RwLockReadGuard};
 use tlc_core::actions::Mode;
 use tlc_core::eval::{LabelBase, LabelSpec};
-use tlc_core::senc::decode_state_into;
+use tlc_core::senc::{decode_state_pooled, encode_state_pooled, DomPool, WorkerDoms};
 use tlc_core::spec::Setup;
 use tlc_core::symmetry::{self, SymGroup};
 use tlc_core::value::*;
@@ -61,6 +61,9 @@ impl Arena {
     }
     pub(crate) fn push_state(&mut self, vals: &[Value]) -> bool {
         self.push_with(|d| tlc_core::senc::encode_state(vals, d))
+    }
+    pub(crate) fn push_state_pooled(&mut self, pool: &DomPool, doms: &mut WorkerDoms, vals: &[Value]) -> bool {
+        self.push_with(|d| encode_state_pooled(pool, doms, vals, d))
     }
     fn len(&self) -> usize {
         self.offs.len()
@@ -239,6 +242,7 @@ struct Shared<'a> {
     distinct: AtomicU64,
     base_generated: u64,
     base_distinct: u64,
+    dom_pool: DomPool,
 }
 
 impl Shared<'_> {
@@ -288,11 +292,12 @@ struct Scratch {
     cur: Vec<Value>,
     buf: RefCell<Vec<Value>>,
     succs: Vec<Vec<Value>>,
+    doms: WorkerDoms,
 }
 
 impl Scratch {
     fn new(nvars: usize) -> Self {
-        Scratch { cur: Vec::with_capacity(nvars), buf: RefCell::new(vec![Value::Undef; nvars]), succs: Vec::new() }
+        Scratch { cur: Vec::with_capacity(nvars), buf: RefCell::new(vec![Value::Undef; nvars]), succs: Vec::new(), doms: WorkerDoms::new() }
     }
 }
 
@@ -328,6 +333,7 @@ pub(crate) fn explore(p: Params) -> Option<Outcome> {
         distinct: AtomicU64::new(0),
         base_generated: p.base_generated,
         base_distinct: p.base_distinct,
+        dom_pool: DomPool::new(),
     };
     let outs: Vec<Option<Vec<u32>>> = std::thread::scope(|s| {
         let handles: Vec<_> = (0..n)
@@ -354,6 +360,7 @@ fn build_ctx(sh: &Shared) -> Option<Ctx> {
     let setup = (sh.factory)()?;
     publish_ev_stats(&setup, sh.opts);
     setup.ev.start_time.set(Some(sh.start));
+    setup.ev.dep_memo_limit.set((131_072 / sh.nworkers).clamp(8192, 65_536));
     let perms = match &setup.symmetry {
         None => SymGroup::new(Vec::new()),
         Some(top) => {
@@ -461,7 +468,7 @@ fn expand<'g>(
 ) -> Option<()> {
     let setup = &ctx.setup;
     let ev = setup.ev.clone();
-    if !decode_state_into(enc, sh.nvars, &mut scratch.cur) {
+    if !decode_state_pooled(&sh.dom_pool, &mut scratch.doms, enc, sh.nvars, &mut scratch.cur) {
         return None;
     }
     ev.epoch.set(ev.epoch.get() + 1);
@@ -524,7 +531,7 @@ fn expand<'g>(
                 if !matches!(inv_r, Ok(None)) {
                     return None;
                 }
-                if !out.push_state(&st) {
+                if !out.push_state_pooled(&sh.dom_pool, &mut scratch.doms, &st) {
                     return None;
                 }
                 unseen += 1;
@@ -577,6 +584,7 @@ mod tests {
             distinct: AtomicU64::new(0),
             base_generated: 0,
             base_distinct: 0,
+            dom_pool: DomPool::new(),
         };
         let total = 200_000u64;
         let inserted: usize = std::thread::scope(|s| {

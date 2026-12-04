@@ -97,9 +97,9 @@ fn dep_memo_get(d: &CompiledDef, deps: &[u32], s0: &[Value]) -> Option<Value> {
 }
 
 #[inline(never)]
-fn dep_memo_put(d: &CompiledDef, deps: &[u32], s0: &[Value], v: &Value) {
+fn dep_memo_put(d: &CompiledDef, deps: &[u32], s0: &[Value], v: &Value, limit: usize) {
     if let Some(key) = dep_key(deps, s0) {
-        if d.memo_n.get() >= 65_536 {
+        if d.memo_n.get() >= limit {
             d.memo.borrow_mut().clear();
             d.memo_n.set(0);
         }
@@ -265,6 +265,8 @@ pub struct Ev {
     pub virt: RefCell<Vec<(usize, Value)>>,
     /// address of the successor-state buffer the virtual bindings belong to
     pub virt_ptr: Cell<usize>,
+    /// max entries per definition in `dep_memo_put` (scaled down per worker thread)
+    pub dep_memo_limit: Cell<usize>,
 }
 
 const MAX_DEPTH: u32 = 3000;
@@ -416,6 +418,7 @@ impl Ev {
             enabled_depth: Cell::new(0),
             virt: RefCell::new(Vec::new()),
             virt_ptr: Cell::new(0),
+            dep_memo_limit: Cell::new(65_536),
         })
     }
 
@@ -884,7 +887,7 @@ impl Ev {
                     if deps.iter().all(|&i| (i as usize) < s0.len()) {
                         let vals: Vec<Value> = deps.iter().map(|&i| s0[i as usize].clone()).collect();
                         if d.memo_kind.get() != 2 && self.dep_memo_scope(d) {
-                            dep_memo_put(d, deps, s0, &v);
+                            dep_memo_put(d, deps, s0, &v, self.dep_memo_limit.get());
                         }
                         *d.dep_cache.borrow_mut() = Some(DepCache { vals, val: v.clone(), substs: self.substs.borrow().clone() });
                     }
