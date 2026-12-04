@@ -102,12 +102,20 @@ fn encode(v: &Value, out: &mut Vec<u8>) -> bool {
             out.push(T_MODEL);
             put_u(out, *id as u64);
         }
-        Value::Set(s) | Value::Tuple(s) | Value::SetU(s) => {
+        Value::Set(s) | Value::SetU(s) => {
             out.push(match v {
                 Value::Set(_) => T_SET,
-                Value::Tuple(_) => T_TUPLE,
                 _ => T_SETU,
             });
+            put_u(out, s.len() as u64);
+            for e in s.iter() {
+                if !encode(e, out) {
+                    return false;
+                }
+            }
+        }
+        Value::Tuple(s) => {
+            out.push(T_TUPLE);
             put_u(out, s.len() as u64);
             for e in s.iter() {
                 if !encode(e, out) {
@@ -183,7 +191,7 @@ fn decode(b: &[u8], p: &mut usize) -> Option<Value> {
             }
             match tag {
                 T_SET => Value::Set(Rc::new(v)),
-                T_TUPLE => Value::Tuple(Rc::new(v)),
+                T_TUPLE => Value::tuple(v),
                 _ => Value::SetU(Rc::new(v)),
             }
         }
@@ -214,14 +222,26 @@ fn decode(b: &[u8], p: &mut usize) -> Option<Value> {
     })
 }
 
+/// Decode a state into `out`, reusing its capacity; `false` for malformed input.
+pub fn decode_state_into(buf: &[u8], nvars: usize, out: &mut Vec<Value>) -> bool {
+    out.clear();
+    if out.capacity() < nvars {
+        out.reserve(nvars - out.capacity());
+    }
+    let mut p = 0;
+    for _ in 0..nvars {
+        let Some(v) = decode(buf, &mut p) else {
+            return false;
+        };
+        out.push(v);
+    }
+    p == buf.len()
+}
+
 /// The state encoded in `buf` (exactly `nvars` values); `None` for malformed input.
 pub fn decode_state(buf: &[u8], nvars: usize) -> Option<Vec<Value>> {
-    let mut p = 0;
     let mut vals = Vec::with_capacity(nvars);
-    for _ in 0..nvars {
-        vals.push(decode(buf, &mut p)?);
-    }
-    (p == buf.len()).then_some(vals)
+    decode_state_into(buf, nvars, &mut vals).then_some(vals)
 }
 
 #[cfg(test)]

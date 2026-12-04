@@ -1,28 +1,32 @@
 //! Parallel breadth-first exploration for `-workers N` (N > 1).
 //!
 //! Not a port of a Java file: Java's `Worker` threads share one state queue and one fingerprint set; here the evaluator is
-//! `Rc`/`RefCell` based and cannot be shared, so every worker thread builds its own `Setup` (SANY + spec processing, through the
-//! `Factory`) and the threads exchange only encoded states (`tlc_core::senc`) and fingerprints.
+//! `Rc`/`RefCell` based and cannot be shared, so every worker thread builds its own `Setup` (sharing the immutable `SpecObj`,
+//! running semantic analysis + spec processing per thread) and the threads exchange only encoded states (`tlc_core::senc`) and
+//! fingerprints.
 //!
 //! The search is level-synchronous: all workers expand the states of one level (claiming chunks of the level's states), insert
-//! the fingerprints of the successors into one sharded set, collect the new states of their own into a private arena and meet at a
-//! barrier before the next level starts.  Therefore the totals (states generated, distinct states, depth) are those of the
-//! sequential search; only the per-state out-degrees depend on which worker met a state first.
+//! the fingerprints of the successors into a shared lock-free open-addressing `AtomicFpTable`, collect the new states of their
+//! own into a private arena and meet at a barrier before the next level starts.  Therefore the totals (states generated, distinct
+//! states, depth) are those of the sequential search; only the per-state out-degrees depend on which worker met a state first.
 //!
 //! The pass only ever *completes* an exploration.  Everything that needs Java's exact behaviour (an invariant violation, a
 //! deadlock, any evaluation error, output of `Print`, `TLCSet` registers, a value that cannot be encoded, a panic ...) makes
 //! [`explore`] return `None`; the sequential search (`bfs.rs`) then continues from the level where the parallel pass started and
 //! produces the message and the trace exactly as `-workers 1` does.
 
-use crate::bfs::{publish_ev_stats, state_check_invariants, state_fp, state_in_model, step_action_ok, step_check_implied_actions, FpSet};
+use crate::bfs::{
+    publish_ev_stats, state_check_invariants, state_check_invariants_from, state_fp, state_in_model, state_in_model_from,
+    step_action_ok, step_check_implied_actions, CheckPlan, FpSet,
+};
 use std::cell::RefCell;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering::*};
-use std::sync::{Arc, Barrier, Mutex};
+use std::sync::{Arc, Barrier, Mutex, RwLock, RwLockReadGuard};
 use tlc_core::actions::Mode;
 use tlc_core::eval::{LabelBase, LabelSpec};
-use tlc_core::senc::{decode_state, encode_state};
+use tlc_core::senc::decode_state_into;
 use tlc_core::spec::Setup;
 use tlc_core::symmetry::{self, SymGroup};
 use tlc_core::value::*;
@@ -33,8 +37,7 @@ pub type Factory<'a> = &'a (dyn Fn() -> Option<Setup> + Sync);
 
 /// the stack of a worker thread (the same as the thread of the sequential search, see `tlc-cli`)
 const WORKER_STACK: usize = 512 * 1024 * 1024;
-/// number of fingerprint shards (the top byte of the fingerprint selects the shard; the shard's table uses the low bits)
-const SHARDS: usize = 256;
+const PROBE_LIMIT: usize = 1024;
 
 /// encoded states, back to back
 #[derive(Default)]
@@ -57,7 +60,7 @@ impl Arena {
         }
     }
     pub(crate) fn push_state(&mut self, vals: &[Value]) -> bool {
-        self.push_with(|d| encode_state(vals, d))
+        self.push_with(|d| tlc_core::senc::encode_state(vals, d))
     }
     fn len(&self) -> usize {
         self.offs.len()
@@ -96,8 +99,92 @@ impl Frontier {
     }
 }
 
-#[repr(align(64))]
-struct Shard(Mutex<FpSet>);
+enum TryInsert {
+    Inserted,
+    Present,
+    Full,
+}
+
+/// Lock-free open-addressing table of 64-bit fingerprints (0 is stored as 1); resizing is coordinated via `RwLock`.
+struct AtomicFpTable {
+    tab: Box<[AtomicU64]>,
+    mask: usize,
+    len: AtomicUsize,
+    max_load: usize,
+}
+
+impl AtomicFpTable {
+    fn with_capacity(cap: usize) -> Self {
+        let cap = cap.max(16).next_power_of_two();
+        let mut tab = Vec::with_capacity(cap);
+        tab.resize_with(cap, || AtomicU64::new(0));
+        AtomicFpTable { tab: tab.into_boxed_slice(), mask: cap - 1, len: AtomicUsize::new(0), max_load: cap / 2 }
+    }
+
+    fn from_seen(seen: &FpSet) -> Self {
+        let raw = seen.raw_slots();
+        if raw.len() >= (1 << 16) && raw.len().is_power_of_two() {
+            let tab: Box<[AtomicU64]> = raw.iter().map(|&v| AtomicU64::new(v)).collect();
+            let cap = tab.len();
+            return AtomicFpTable { tab, mask: cap - 1, len: AtomicUsize::new(seen.len()), max_load: cap / 2 };
+        }
+        let t = Self::with_capacity((seen.len() * 2).max(1 << 16));
+        for fp in seen.iter() {
+            let _ = t.try_insert(fp);
+        }
+        t
+    }
+
+    #[inline]
+    fn try_insert(&self, fp: u64) -> TryInsert {
+        let fp = if fp == 0 { 1 } else { fp };
+        if self.len.load(Relaxed) >= self.max_load {
+            return TryInsert::Full;
+        }
+        let mut i = (fp as usize) & self.mask;
+        for _ in 0..PROBE_LIMIT {
+            let v = self.tab[i].load(Relaxed);
+            if v == fp {
+                return TryInsert::Present;
+            }
+            if v == 0 {
+                match self.tab[i].compare_exchange(0, fp, Relaxed, Relaxed) {
+                    Ok(_) => {
+                        self.len.fetch_add(1, Relaxed);
+                        return TryInsert::Inserted;
+                    }
+                    Err(cur) if cur == fp => return TryInsert::Present,
+                    Err(_) => {}
+                }
+            }
+            i = (i + 1) & self.mask;
+        }
+        TryInsert::Full
+    }
+
+    fn grow(&mut self) {
+        let new_cap = self.tab.len() * 2;
+        let mut new_tab: Vec<AtomicU64> = Vec::with_capacity(new_cap);
+        new_tab.resize_with(new_cap, || AtomicU64::new(0));
+        let new_mask = new_cap - 1;
+        let mut new_len = 0usize;
+        for slot in self.tab.iter_mut() {
+            let fp = *slot.get_mut();
+            if fp != 0 {
+                let mut i = (fp as usize) & new_mask;
+                while *new_tab[i].get_mut() != 0 {
+                    i = (i + 1) & new_mask;
+                }
+                *new_tab[i].get_mut() = fp;
+                new_len += 1;
+            }
+        }
+        self.tab = new_tab.into_boxed_slice();
+        self.mask = new_mask;
+        self.len.store(new_len, Relaxed);
+        self.max_load = new_cap / 2;
+    }
+}
 
 pub(crate) struct Params<'a> {
     pub factory: Factory<'a>,
@@ -135,7 +222,9 @@ struct Shared<'a> {
     check_deadlock: bool,
     nvars: usize,
     start: std::time::Instant,
-    fps: Vec<Shard>,
+    fps: RwLock<AtomicFpTable>,
+    grow_mu: Mutex<()>,
+    need_grow: AtomicBool,
     frontier: Mutex<Arc<Frontier>>,
     /// next state of the frontier to hand out
     cursor: AtomicUsize,
@@ -153,10 +242,37 @@ struct Shared<'a> {
 }
 
 impl Shared<'_> {
-    /// true if the fingerprint was not yet present
-    fn insert(&self, fp: u64) -> bool {
-        let fp = if fp == 0 { 1 } else { fp };
-        self.fps[(fp >> 56) as usize % SHARDS].0.lock().unwrap().insert(fp)
+    fn grow_fps(&self, expected_cap: usize) {
+        let _g = self.grow_mu.lock().unwrap();
+        let mut w = self.fps.write().unwrap();
+        if w.tab.len() == expected_cap {
+            w.grow();
+        }
+        self.need_grow.store(false, Release);
+    }
+
+    /// true if the fingerprint was not yet present; drops/re-acquires `guard` only if the table needs to grow
+    #[inline]
+    fn insert_with_guard<'g>(&'g self, guard: &mut Option<RwLockReadGuard<'g, AtomicFpTable>>, fp: u64) -> bool {
+        loop {
+            if self.need_grow.load(Acquire) {
+                drop(guard.take());
+                drop(self.grow_mu.lock().unwrap());
+                *guard = Some(self.fps.read().unwrap());
+            }
+            let g = guard.get_or_insert_with(|| self.fps.read().unwrap());
+            let cap = g.tab.len();
+            match g.try_insert(fp) {
+                TryInsert::Inserted => return true,
+                TryInsert::Present => return false,
+                TryInsert::Full => {
+                    self.need_grow.store(true, Release);
+                    drop(guard.take());
+                    self.grow_fps(cap);
+                    *guard = Some(self.fps.read().unwrap());
+                }
+            }
+        }
     }
 }
 
@@ -164,6 +280,20 @@ impl Shared<'_> {
 struct Ctx {
     setup: Setup,
     perms: SymGroup,
+    plan: Option<CheckPlan>,
+    next_label: Option<LabelSpec>,
+}
+
+struct Scratch {
+    cur: Vec<Value>,
+    buf: RefCell<Vec<Value>>,
+    succs: Vec<Vec<Value>>,
+}
+
+impl Scratch {
+    fn new(nvars: usize) -> Self {
+        Scratch { cur: Vec::with_capacity(nvars), buf: RefCell::new(vec![Value::Undef; nvars]), succs: Vec::new() }
+    }
 }
 
 #[derive(Default)]
@@ -176,7 +306,6 @@ struct Local {
 /// Explore everything reachable from `p.frontier`.  `None`: the pass did not complete (see the module comment).
 pub(crate) fn explore(p: Params) -> Option<Outcome> {
     let n = p.workers.max(2);
-    let fps: Vec<Shard> = (0..SHARDS).map(|_| Shard(Mutex::new(FpSet::with_capacity(1 << 10)))).collect();
     let sh = Shared {
         factory: p.factory,
         opts: p.opts,
@@ -184,7 +313,9 @@ pub(crate) fn explore(p: Params) -> Option<Outcome> {
         check_deadlock: p.check_deadlock,
         nvars: p.nvars,
         start: p.start,
-        fps,
+        fps: RwLock::new(AtomicFpTable::from_seen(p.seen)),
+        grow_mu: Mutex::new(()),
+        need_grow: AtomicBool::new(false),
         frontier: Mutex::new(Arc::new(Frontier::new(vec![p.frontier]))),
         cursor: AtomicUsize::new(0),
         level: AtomicU32::new(p.level),
@@ -198,9 +329,6 @@ pub(crate) fn explore(p: Params) -> Option<Outcome> {
         base_generated: p.base_generated,
         base_distinct: p.base_distinct,
     };
-    for fp in p.seen.iter() {
-        sh.insert(fp);
-    }
     let outs: Vec<Option<Vec<u32>>> = std::thread::scope(|s| {
         let handles: Vec<_> = (0..n)
             .map(|_| {
@@ -237,7 +365,12 @@ fn build_ctx(sh: &Shared) -> Option<Ctx> {
             SymGroup::new(perms)
         }
     };
-    Some(Ctx { setup, perms })
+    let plan = if sh.opts.continue_after_error { None } else { Some(CheckPlan::build(&setup)) };
+    let next_label = setup.next.first().map(|nx| LabelSpec {
+        base: Rc::new(LabelBase { name: Arc::from(nx.name.as_str()), params: vec![], pnames: vec![] }),
+        stop: Rc::as_ptr(&nx.ex) as usize,
+    });
+    Some(Ctx { setup, perms, plan, next_label })
 }
 
 fn worker_main(sh: &Shared) -> Vec<u32> {
@@ -247,13 +380,14 @@ fn worker_main(sh: &Shared) -> Vec<u32> {
     }
     sh.barrier.wait();
     let mut loc = Local::default();
+    let mut scratch = Scratch::new(sh.nvars);
     loop {
         let fr: Arc<Frontier> = sh.frontier.lock().unwrap().clone();
         let level = sh.level.load(SeqCst);
         let mut out = Arena::default();
         if let Some(ctx) = &ctx {
             if !sh.abort.load(SeqCst) {
-                process_level(ctx, sh, &fr, level, &mut out, &mut loc);
+                process_level(ctx, sh, &fr, level, &mut out, &mut loc, &mut scratch);
             }
         }
         sh.generated.fetch_add(std::mem::take(&mut loc.generated), SeqCst);
@@ -285,9 +419,10 @@ fn advance(sh: &Shared) {
     *sh.frontier.lock().unwrap() = Arc::new(next);
 }
 
-fn process_level(ctx: &Ctx, sh: &Shared, fr: &Frontier, level: u32, out: &mut Arena, loc: &mut Local) {
+fn process_level(ctx: &Ctx, sh: &Shared, fr: &Frontier, level: u32, out: &mut Arena, loc: &mut Local, scratch: &mut Scratch) {
     let total = fr.total();
     let chunk = (total / (sh.nworkers * 8)).clamp(1, 128);
+    let mut fp_guard = Some(sh.fps.read().unwrap());
     while !sh.abort.load(Relaxed) {
         let a = sh.cursor.fetch_add(chunk, Relaxed);
         if a >= total {
@@ -297,20 +432,38 @@ fn process_level(ctx: &Ctx, sh: &Shared, fr: &Frontier, level: u32, out: &mut Ar
             if sh.abort.load(Relaxed) {
                 break;
             }
-            let r = catch_unwind(AssertUnwindSafe(|| expand(ctx, sh, fr.get(i), level, out, loc)));
+            if sh.need_grow.load(Acquire) {
+                drop(fp_guard.take());
+                drop(sh.grow_mu.lock().unwrap());
+                fp_guard = Some(sh.fps.read().unwrap());
+            }
+            let r = catch_unwind(AssertUnwindSafe(|| expand(ctx, sh, &mut fp_guard, fr.get(i), level, out, loc, scratch)));
             if !matches!(r, Ok(Some(()))) {
                 sh.abort.store(true, SeqCst);
                 break;
             }
         }
     }
+    drop(fp_guard);
 }
 
 /// Expand one state like the loop of the sequential search does (`Checker::run`); `None` where that loop would report something.
-fn expand(ctx: &Ctx, sh: &Shared, enc: &[u8], level: u32, out: &mut Arena, loc: &mut Local) -> Option<()> {
+#[allow(clippy::too_many_arguments)]
+fn expand<'g>(
+    ctx: &Ctx,
+    sh: &'g Shared,
+    fp_guard: &mut Option<RwLockReadGuard<'g, AtomicFpTable>>,
+    enc: &[u8],
+    level: u32,
+    out: &mut Arena,
+    loc: &mut Local,
+    scratch: &mut Scratch,
+) -> Option<()> {
     let setup = &ctx.setup;
     let ev = setup.ev.clone();
-    let cur = decode_state(enc, sh.nvars)?;
+    if !decode_state_into(enc, sh.nvars, &mut scratch.cur) {
+        return None;
+    }
     ev.epoch.set(ev.epoch.get() + 1);
     ev.counters.set([
         level as i64,
@@ -321,41 +474,54 @@ fn expand(ctx: &Ctx, sh: &Shared, enc: &[u8], level: u32, out: &mut Arena, loc: 
         0,
     ]);
     let nx = setup.next.first()?;
-    let buf = RefCell::new(vec![Value::Undef; sh.nvars]);
-    *ev.cur_label.borrow_mut() =
-        Some(LabelSpec { base: Rc::new(LabelBase { name: Arc::from(nx.name.as_str()), params: vec![], pnames: vec![] }), stop: Rc::as_ptr(&nx.ex) as usize });
+    scratch.buf.borrow_mut().fill(Value::Undef);
+    scratch.succs.clear();
+    *ev.cur_label.borrow_mut() = ctx.next_label.clone();
     ev.splitting.set(false);
-    let mut succs: Vec<Vec<Value>> = vec![];
     let mut incomplete = false;
     let r = ev.with_frame(nx.nslots.get(), |ev| {
-        ev.enum_action(&nx.ex, Mode::Next, &cur, &buf, &mut || {
-            let st = buf.borrow().clone();
+        ev.enum_action(&nx.ex, Mode::Next, &scratch.cur, &scratch.buf, &mut || {
+            let st = scratch.buf.borrow().clone();
             if st.iter().any(|v| matches!(v, Value::Undef)) {
                 incomplete = true;
                 return Ok(());
             }
-            succs.push(st);
+            scratch.succs.push(st);
             Ok(())
         })
     });
     if r.is_err() || incomplete {
         return None;
     }
-    if succs.is_empty() && sh.check_deadlock {
+    if scratch.succs.is_empty() && sh.check_deadlock {
         return None;
     }
     let mut unseen = 0u32;
-    for st in succs {
+    for st in scratch.succs.drain(..) {
         loc.generated += 1;
-        let ok = state_in_model(setup, &st).and_then(|m| if m { step_action_ok(setup, &cur, &st) } else { Ok(false) }).ok()?;
+        let in_model = match &ctx.plan {
+            Some(plan) => state_in_model_from(setup, plan, &st, &scratch.cur),
+            None => state_in_model(setup, &st),
+        };
+        let ok = in_model.and_then(|m| if m { step_action_ok(setup, &scratch.cur, &st) } else { Ok(false) }).ok()?;
         // Java: a successor outside the model is not stored but its invariants are still checked
-        if !ok && !setup.invariants.is_empty() && !matches!(state_check_invariants(setup, &st), Ok(None)) {
-            return None;
+        if !ok && !setup.invariants.is_empty() {
+            let inv_r = match &ctx.plan {
+                Some(plan) => state_check_invariants_from(setup, plan, &st, &scratch.cur),
+                None => state_check_invariants(setup, &st),
+            };
+            if !matches!(inv_r, Ok(None)) {
+                return None;
+            }
         }
         if ok {
             let fp = state_fp(setup, &ctx.perms, &st).ok()?;
-            if sh.insert(fp) {
-                if !matches!(state_check_invariants(setup, &st), Ok(None)) {
+            if sh.insert_with_guard(fp_guard, fp) {
+                let inv_r = match &ctx.plan {
+                    Some(plan) => state_check_invariants_from(setup, plan, &st, &scratch.cur),
+                    None => state_check_invariants(setup, &st),
+                };
+                if !matches!(inv_r, Ok(None)) {
                     return None;
                 }
                 if !out.push_state(&st) {
@@ -365,7 +531,7 @@ fn expand(ctx: &Ctx, sh: &Shared, enc: &[u8], level: u32, out: &mut Arena, loc: 
                 loc.new_distinct += 1;
             }
         }
-        if !setup.implied_actions.is_empty() && !matches!(step_check_implied_actions(setup, &cur, &st), Ok(None)) {
+        if !setup.implied_actions.is_empty() && !matches!(step_check_implied_actions(setup, &scratch.cur, &st), Ok(None)) {
             return None;
         }
     }
@@ -375,4 +541,67 @@ fn expand(ctx: &Ctx, sh: &Shared, enc: &[u8], level: u32, out: &mut Arena, loc: 
         return None;
     }
     Some(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn atomic_fp_table_concurrent_inserts_and_grows() {
+        let mut seen = FpSet::with_capacity(16);
+        for k in 0..5u64 {
+            assert!(seen.insert(k));
+        }
+        let shared = Shared {
+            factory: &|| None,
+            opts: &TlcOptions::default(),
+            nworkers: 8,
+            check_deadlock: false,
+            nvars: 0,
+            start: std::time::Instant::now(),
+            fps: RwLock::new(AtomicFpTable::from_seen(&seen)),
+            grow_mu: Mutex::new(()),
+            need_grow: AtomicBool::new(false),
+            frontier: Mutex::new(Arc::new(Frontier::new(Vec::new()))),
+            cursor: AtomicUsize::new(0),
+            level: AtomicU32::new(0),
+            max_level: AtomicU32::new(0),
+            abort: AtomicBool::new(false),
+            done: AtomicBool::new(false),
+            parts: Mutex::new(Vec::new()),
+            barrier: Barrier::new(8),
+            generated: AtomicU64::new(0),
+            distinct: AtomicU64::new(0),
+            base_generated: 0,
+            base_distinct: 0,
+        };
+        let total = 200_000u64;
+        let inserted: usize = std::thread::scope(|s| {
+            let handles: Vec<_> = (0..8)
+                .map(|t| {
+                    let sh = &shared;
+                    s.spawn(move || {
+                        let mut guard = Some(sh.fps.read().unwrap());
+                        let mut count = 0usize;
+                        for i in 0..total {
+                            // overlapping + distinct keys across threads to exercise both races and grows
+                            let fp = ((i.wrapping_mul(0x9E37_79B9_7F4A_7C15)) ^ ((t as u64) << 40)) % 150_000;
+                            if sh.insert_with_guard(&mut guard, fp) {
+                                count += 1;
+                            }
+                        }
+                        count
+                    })
+                })
+                .collect();
+            handles.into_iter().map(|h| h.join().unwrap()).sum()
+        });
+        let table = shared.fps.read().unwrap();
+        // initial 5 keys (0..5, where 0 is stored as 1, so {1, 2, 3, 4} = 4 distinct keys? Wait: FpSet::insert maps 0 -> 1!)
+        assert_eq!(inserted + 4, table.len.load(Relaxed));
+        for k in [0u64, 1, 2, 3, 4] {
+            assert!(matches!(table.try_insert(k), TryInsert::Present));
+        }
+    }
 }

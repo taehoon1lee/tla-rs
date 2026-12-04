@@ -183,6 +183,28 @@ pub struct FcnLam {
     pub body: Option<Rc<dyn std::any::Any>>,
 }
 
+pub struct ValVec {
+    pub elems: Vec<Value>,
+    /// memo of the fingerprint of this immutable tuple/sequence; 0 = not computed yet
+    pub fp: std::cell::Cell<u64>,
+    /// memo: no lazily evaluated component remains (`needs_normalize` is false)
+    pub norm_ok: std::cell::Cell<bool>,
+}
+
+impl ValVec {
+    pub fn new(elems: Vec<Value>) -> ValVec {
+        ValVec { elems, fp: std::cell::Cell::new(0), norm_ok: std::cell::Cell::new(false) }
+    }
+}
+
+impl std::ops::Deref for ValVec {
+    type Target = [Value];
+    #[inline(always)]
+    fn deref(&self) -> &[Value] {
+        &self.elems
+    }
+}
+
 pub enum Value {
     Bool(bool),
     Int(i32),
@@ -191,7 +213,7 @@ pub enum Value {
     /// normalized finite set
     Set(Rc<Vec<Value>>),
     Interval(i32, i32),
-    Tuple(Rc<Vec<Value>>),
+    Tuple(Rc<ValVec>),
     Fcn(Rc<Fcn>),
     SetPred(Rc<SetPred>),
     FcnLam(Rc<FcnLam>),
@@ -249,7 +271,8 @@ impl Value {
         match self {
             Value::Bool(_) | Value::Int(_) | Value::Str(_) | Value::Model(_) | Value::Interval(..) => {}
             Value::NatSet | Value::IntSet | Value::RealSet | Value::StringSet | Value::Undef => {}
-            Value::Set(r) | Value::Tuple(r) | Value::SetU(r) | Value::SetOfTuples(r) => bump!(r),
+            Value::Set(r) | Value::SetU(r) | Value::SetOfTuples(r) => bump!(r),
+            Value::Tuple(r) => bump!(r),
             Value::Fcn(r) => bump!(r),
             Value::SetPred(r) => bump!(r),
             Value::FcnLam(r) => bump!(r),
@@ -314,7 +337,7 @@ impl Value {
         Value::Str(intern::intern(s))
     }
     pub fn tuple(v: Vec<Value>) -> Value {
-        Value::Tuple(Rc::new(v))
+        Value::Tuple(Rc::new(ValVec::new(v)))
     }
     pub fn empty_set() -> Value {
         Value::Set(Rc::new(vec![]))
@@ -522,7 +545,7 @@ impl Value {
             }
         }
         if is_seq || n == 0 {
-            Value::Tuple(Rc::new(vals))
+            Value::tuple(vals)
         } else {
             Value::Fcn(Rc::new(Fcn::new(Rc::new(dom), vals)))
         }
@@ -1123,20 +1146,78 @@ impl Value {
                 Ok(true)
             }
             Value::SetOfFcns(p) => {
-                let f = e.force_fcn()?;
-                if !f.is_fcn_like() {
-                    return Ok(false);
-                }
-                let dom = f.domain()?;
-                if !dom.eq_val(&p.0)? {
-                    return Ok(false);
-                }
-                // the values are borrowed: this is called for every membership test of a (nested) record/function set
-                let vals: &[Value] = match &f {
-                    Value::Tuple(t) => t,
-                    Value::Fcn(fc) => &fc.vals,
-                    v => return fail(format!("Attempted to get the range of the non-function
-{}", v.to_tla())),
+                let vals: &[Value] = match e {
+                    Value::Tuple(t) => {
+                        let dom_ok = match &p.0 {
+                            Value::Interval(lo, hi) => {
+                                if t.is_empty() {
+                                    *lo > *hi
+                                } else {
+                                    *lo == 1 && *hi == t.len() as i32
+                                }
+                            }
+                            Value::Set(s) => {
+                                if s.len() != t.len() {
+                                    false
+                                } else if s.iter().all(|x| matches!(x, Value::Int(_))) {
+                                    s.iter().enumerate().all(|(i, x)| matches!(x, Value::Int(k) if *k as usize == i + 1))
+                                } else {
+                                    Value::Interval(1, t.len() as i32).eq_val(&p.0)?
+                                }
+                            }
+                            _ => Value::Interval(1, t.len() as i32).eq_val(&p.0)?,
+                        };
+                        if !dom_ok {
+                            return Ok(false);
+                        }
+                        t
+                    }
+                    Value::Fcn(fc) => {
+                        let dom_ok = match &p.0 {
+                            Value::Set(s) if Rc::ptr_eq(&fc.dom, s) => true,
+                            Value::Set(s) => {
+                                if fc.dom.len() != s.len() {
+                                    false
+                                } else {
+                                    let mut eq = true;
+                                    for (x, y) in fc.dom.iter().zip(s.iter()) {
+                                        if x.cmp_val(y)? != Ordering::Equal {
+                                            eq = false;
+                                            break;
+                                        }
+                                    }
+                                    eq
+                                }
+                            }
+                            _ => Value::Set(fc.dom.clone()).eq_val(&p.0)?,
+                        };
+                        if !dom_ok {
+                            return Ok(false);
+                        }
+                        &fc.vals
+                    }
+                    Value::FcnLam(_) => {
+                        let f = e.force_fcn()?;
+                        if !f.is_fcn_like() {
+                            return Ok(false);
+                        }
+                        let dom = f.domain()?;
+                        if !dom.eq_val(&p.0)? {
+                            return Ok(false);
+                        }
+                        let vals: &[Value] = match &f {
+                            Value::Tuple(t) => t,
+                            Value::Fcn(fc) => &fc.vals,
+                            v => return fail(format!("Attempted to get the range of the non-function\n{}", v.to_tla())),
+                        };
+                        for v in vals.iter() {
+                            if !p.1.member(v)? {
+                                return Ok(false);
+                            }
+                        }
+                        return Ok(true);
+                    }
+                    _ => return Ok(false),
                 };
                 for v in vals.iter() {
                     if !p.1.member(v)? {
@@ -1146,32 +1227,41 @@ impl Value {
                 Ok(true)
             }
             Value::SetOfRcds(fs) => {
-                let f = e.force_fcn()?;
-                match &f {
-                    Value::Fcn(fc) => {
-                        if fc.dom.len() != fs.len() {
-                            return Ok(false);
-                        }
-                        if fc.dom.iter().any(|d| !matches!(d, Value::Str(_))) {
-                            return self.non_record_member(e);
-                        }
-                        for (d, v) in fc.dom.iter().zip(fc.vals.iter()) {
-                            match d {
-                                Value::Str(id) => match fs.iter().find(|(n, _)| n == id) {
-                                    Some((_, s)) => {
-                                        if !s.member(v)? {
-                                            return Ok(false);
-                                        }
-                                    }
-                                    None => return Ok(false),
-                                },
-                                _ => return Ok(false),
-                            }
-                        }
-                        Ok(true)
+                let check_fcn = |fc: &Fcn| -> R<bool> {
+                    if fc.dom.len() != fs.len() {
+                        return Ok(false);
                     }
+                    if fc.dom.iter().any(|d| !matches!(d, Value::Str(_))) {
+                        return self.non_record_member(e);
+                    }
+                    for (d, v) in fc.dom.iter().zip(fc.vals.iter()) {
+                        match d {
+                            Value::Str(id) => match fs.iter().find(|(n, _)| n == id) {
+                                Some((_, s)) => {
+                                    if !s.member(v)? {
+                                        return Ok(false);
+                                    }
+                                }
+                                None => return Ok(false),
+                            },
+                            _ => return Ok(false),
+                        }
+                    }
+                    Ok(true)
+                };
+                match e {
+                    Value::Fcn(fc) => check_fcn(fc),
                     // a tuple has the integer domain 1..n: only the empty tuple can be a record (of no fields)
                     Value::Tuple(t) if t.is_empty() => Ok(fs.is_empty()),
+                    Value::FcnLam(_) => {
+                        let f = e.force_fcn()?;
+                        match &f {
+                            Value::Fcn(fc) => check_fcn(fc),
+                            Value::Tuple(t) if t.is_empty() => Ok(fs.is_empty()),
+                            Value::Model(_) => Ok(false),
+                            _ => self.non_record_member(e),
+                        }
+                    }
                     Value::Model(_) => Ok(false),
                     _ => self.non_record_member(e),
                 }
@@ -1199,20 +1289,31 @@ impl Value {
                 Value::Model(_) => Ok(false),
                 _ => self.non_tuple_member(e),
             },
-            Value::SeqOf(s) => {
-                let f = e.force_fcn()?;
-                match &f {
-                    Value::Tuple(t) => {
-                        for x in t.iter() {
-                            if !s.member(x)? {
-                                return Ok(false);
-                            }
+            Value::SeqOf(s) => match e {
+                Value::Tuple(t) => {
+                    for x in t.iter() {
+                        if !s.member(x)? {
+                            return Ok(false);
                         }
-                        Ok(true)
                     }
-                    _ => Ok(false),
+                    Ok(true)
                 }
-            }
+                Value::FcnLam(_) => {
+                    let f = e.force_fcn()?;
+                    match &f {
+                        Value::Tuple(t) => {
+                            for x in t.iter() {
+                                if !s.member(x)? {
+                                    return Ok(false);
+                                }
+                            }
+                            Ok(true)
+                        }
+                        _ => Ok(false),
+                    }
+                }
+                _ => Ok(false),
+            },
             Value::SetCup(p) => Ok(p.0.member(e)? || p.1.member(e)?),
             Value::SetCap(p) => Ok(p.0.member(e)? && p.1.member(e)?),
             Value::SetDiff(p) => Ok(p.0.member(e)? && !p.1.member(e)?),
@@ -1429,7 +1530,11 @@ impl Value {
     pub fn take_or_clone_at(&mut self, pos: usize) -> Value {
         match self {
             Value::Tuple(t) => match Rc::get_mut(t) {
-                Some(v) => std::mem::replace(&mut v[pos], Value::Undef),
+                Some(v) => {
+                    v.fp.set(0);
+                    v.norm_ok.set(false);
+                    std::mem::replace(&mut v.elems[pos], Value::Undef)
+                }
                 None => t[pos].clone(),
             },
             Value::Fcn(f) => match Rc::get_mut(f) {
@@ -1445,7 +1550,9 @@ impl Value {
         match self {
             Value::Tuple(mut t) => {
                 if let Some(v) = Rc::get_mut(&mut t) {
-                    v[pos] = nv;
+                    v.elems[pos] = nv;
+                    v.fp.set(0);
+                    v.norm_ok.set(false);
                     return Value::Tuple(t);
                 }
                 let mut n = Vec::with_capacity(t.len());
@@ -2045,11 +2152,19 @@ impl Value {
                 }
             }
             Value::Tuple(t) => {
-                h.write_u64(0x60);
-                h.write_u64(t.len() as u64);
-                for e in t.iter() {
-                    e.hash_into(h)?;
+                let mut sub = t.fp.get();
+                if sub == 0 {
+                    let mut hh = Hasher::new();
+                    hh.write_u64(0x60);
+                    hh.write_u64(t.len() as u64);
+                    for e in t.iter() {
+                        e.hash_into(&mut hh)?;
+                    }
+                    sub = hh.finish().max(1);
+                    t.fp.set(sub);
                 }
+                h.write_u64(0x60);
+                h.write_u64(sub);
             }
             Value::Fcn(f) => {
                 // hierarchical: the hash of a function is computed once (the same `Rc` is shared by successive states)
@@ -2098,6 +2213,9 @@ impl Value {
                 }
             }
             Value::Tuple(t) => {
+                if t.norm_ok.get() {
+                    return Ok(self.clone());
+                }
                 if t.iter().any(|e| e.needs_normalize()) {
                     let mut out = Vec::with_capacity(t.len());
                     for e in t.iter() {
@@ -2105,6 +2223,7 @@ impl Value {
                     }
                     Ok(Value::tuple(out))
                 } else {
+                    t.norm_ok.set(true);
                     Ok(self.clone())
                 }
             }
@@ -2170,7 +2289,8 @@ impl Value {
                     *budget -= (*hi as i64 - *lo as i64 + 1).max(0);
                     *budget >= 0
                 }
-                Value::Set(e) | Value::Tuple(e) => e.iter().all(|x| go(x, budget)),
+                Value::Set(e) => e.iter().all(|x| go(x, budget)),
+                Value::Tuple(e) => e.fp.get() != 0 || e.iter().all(|x| go(x, budget)),
                 // the hash of a function is cached in `fp` once computed
                 Value::Fcn(f) => f.fp.get() != 0 || (f.dom.iter().all(|x| go(x, budget)) && f.vals.iter().all(|x| go(x, budget))),
                 _ => false,
@@ -2189,7 +2309,16 @@ impl Value {
         match self {
             Value::Bool(_) | Value::Int(_) | Value::Str(_) | Value::Model(_) => false,
             Value::Set(v) => v.iter().any(|e| e.needs_normalize()),
-            Value::Tuple(t) => t.iter().any(|e| e.needs_normalize()),
+            Value::Tuple(t) => {
+                if t.norm_ok.get() {
+                    return false;
+                }
+                let n = t.iter().any(|e| e.needs_normalize());
+                if !n {
+                    t.norm_ok.set(true);
+                }
+                n
+            }
             Value::Fcn(f) => {
                 if f.norm_ok.get() {
                     return false;
@@ -2373,7 +2502,8 @@ impl Value {
     pub fn contains_setu(&self) -> bool {
         match self {
             Value::SetU(_) => true,
-            Value::Set(v) | Value::Tuple(v) => v.iter().any(|e| e.contains_setu()),
+            Value::Set(v) => v.iter().any(|e| e.contains_setu()),
+            Value::Tuple(v) => v.iter().any(|e| e.contains_setu()),
             Value::Fcn(f) => f.vals.iter().any(|e| e.contains_setu()),
             _ => false,
         }
@@ -3067,6 +3197,11 @@ mod merge_tests {
             assert!(merge_sets(op, &a, &b).is_none());
             assert!(merge_sets(op, &b, &a).is_none());
         }
+    }
+
+    #[test]
+    fn value_size_is_16_bytes() {
+        assert_eq!(std::mem::size_of::<Value>(), 16);
     }
 
     #[test]

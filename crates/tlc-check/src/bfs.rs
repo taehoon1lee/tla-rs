@@ -56,6 +56,9 @@ impl FpSet {
     pub(crate) fn len(&self) -> usize {
         self.len
     }
+    pub(crate) fn raw_slots(&self) -> &[u64] {
+        &self.tab
+    }
     fn grow(&mut self) {
         let old = std::mem::take(&mut self.tab);
         self.tab = vec![0; old.len() * 2];
@@ -71,8 +74,8 @@ impl FpSet {
 
 struct Rec {
     vals: Vec<Value>,
+    fp: u64,
     parent: u32,
-    label: Option<LabelSpec>,
     level: u32,
 }
 
@@ -258,7 +261,8 @@ fn same_value(a: &Value, b: &Value) -> bool {
         (Value::Int(x), Value::Int(y)) => x == y,
         (Value::Bool(x), Value::Bool(y)) => x == y,
         (Value::Str(x), Value::Str(y)) | (Value::Model(x), Value::Model(y)) => x == y,
-        (Value::Set(x), Value::Set(y)) | (Value::Tuple(x), Value::Tuple(y)) => Rc::ptr_eq(x, y),
+        (Value::Set(x), Value::Set(y)) => Rc::ptr_eq(x, y),
+        (Value::Tuple(x), Value::Tuple(y)) => Rc::ptr_eq(x, y),
         (Value::Fcn(x), Value::Fcn(y)) => Rc::ptr_eq(x, y),
         (Value::Interval(a0, a1), Value::Interval(b0, b1)) => a0 == b0 && a1 == b1,
         _ => false,
@@ -529,6 +533,8 @@ struct Checker<'a> {
     plan: CheckPlan,
     /// does the specification draw random numbers (`RandomElement`, `Randomization`)?
     uses_random: bool,
+    /// drop expanded state values when neither liveness, random choices, nor `-continue` needs them
+    keep_vals: bool,
     /// Java: after the failed evaluation of an invariant / action property the replay of the state is silent and `printSummary(true)` follows
     outdeg_on_exit: bool,
     stats_done: bool,
@@ -666,7 +672,7 @@ impl<'a> Checker<'a> {
     }
 
     /// the states on the path to the state `parent`, followed by `last`
-    fn path_states(&self, parent: Option<u32>, last: Option<&[Value]>) -> Vec<Vec<Value>> {
+    fn path_states(&mut self, parent: Option<u32>, last: Option<&[Value]>) -> Vec<Vec<Value>> {
         let mut chain = vec![];
         let mut i = parent.unwrap_or(NONE);
         while i != NONE {
@@ -674,6 +680,7 @@ impl<'a> Checker<'a> {
             i = self.states[i as usize].parent;
         }
         chain.reverse();
+        self.ensure_chain_vals(&chain, false);
         let mut out: Vec<Vec<Value>> = chain.iter().map(|&i| self.states[i as usize].vals.clone()).collect();
         if let Some(l) = last {
             out.push(l.to_vec());
@@ -974,12 +981,12 @@ The postcondition evaluated to the non-boolean value
     /// Java: `ModelChecker.doNextFailed` (after an invariant failed to evaluate on a successor): the state is expanded again with the
     /// call-stack tool, in the same order.  The successors that were stored by the first pass are known; every other one is stored and
     /// has its invariants evaluated, and the first failure there is the `FingerprintException` of the replay.  Returns the exit status.
-    fn replay_failed_invariant(&mut self, rest: &mut dyn Iterator<Item = (Vec<Value>, Option<LabelSpec>)>, head: usize, cur_level: u32) -> i32 {
+    fn replay_failed_invariant(&mut self, rest: &mut dyn Iterator<Item = Vec<Value>>, head: usize, cur_level: u32) -> i32 {
         let cur = self.states[head].vals.clone();
         // the state whose invariants failed and every state stored by the replay are not queued
         let mut not_queued = 1usize;
         let mut status = ec::exit_status::FAILURE_SAFETY_EVAL;
-        for (st, label) in rest {
+        for st in rest {
             let in_model = self.in_model(&st).and_then(|m| if m { self.action_ok(&cur, &st) } else { Ok(false) });
             if !matches!(in_model, Ok(true)) {
                 continue;
@@ -988,7 +995,7 @@ The postcondition evaluated to the non-boolean value
             if !self.fps.insert(fp) {
                 continue;
             }
-            self.states.push(Rec { vals: st, parent: head as u32, label, level: cur_level + 1 });
+            self.states.push(Rec { vals: st, fp, parent: head as u32, level: cur_level + 1 });
             not_queued += 1;
             let vals = self.states.last().unwrap().vals.clone();
             match self.check_invariants(&vals) {
@@ -1093,8 +1100,109 @@ While working on the initial state:
         step_action_ok(self.setup, cur, succ)
     }
 
+    /// Reconstruct dropped `Rec.vals` along `chain` (from initial state down) using `fp` + `parent`.
+    /// When `do_replay_init` is true, guarantees `setup.init` has been enumerated once for side effects (`replay_init`).
+    fn ensure_chain_vals(&mut self, chain: &[u32], do_replay_init: bool) {
+        if chain.is_empty() || self.setup.vars.is_empty() {
+            if do_replay_init {
+                self.replay_init();
+            }
+            return;
+        }
+        let any_missing = chain.iter().any(|&si| self.states[si as usize].vals.is_empty());
+        if !any_missing {
+            if do_replay_init {
+                self.replay_init();
+            }
+            return;
+        }
+        let root_idx = chain[0] as usize;
+        if self.states[root_idx].vals.is_empty() {
+            let target_fp = self.states[root_idx].fp;
+            let setup = self.setup;
+            let ev = setup.ev.clone();
+            let nvars = setup.vars.len();
+            let mut found: Option<Vec<Value>> = None;
+            for top in &setup.init {
+                let buf = RefCell::new(vec![Value::Undef; nvars]);
+                let _ = ev.with_frame(top.nslots.get(), |ev| {
+                    ev.epoch.set(ev.epoch.get() + 1);
+                    ev.enum_action(&top.ex, Mode::Init, &ev.empty(), &buf, &mut || {
+                        if found.is_none() {
+                            let st = buf.borrow().clone();
+                            if !st.iter().any(|v| matches!(v, Value::Undef))
+                                && matches!(self.in_model(&st), Ok(true))
+                                && self.fp(&st).ok() == Some(target_fp)
+                            {
+                                found = Some(st);
+                            }
+                        }
+                        Ok(())
+                    })
+                });
+            }
+            self.flush_output();
+            if let Some(st) = found {
+                self.states[root_idx].vals = st;
+            }
+        } else if do_replay_init {
+            self.replay_init();
+        }
+        for k in 1..chain.len() {
+            let si = chain[k] as usize;
+            if !self.states[si].vals.is_empty() {
+                continue;
+            }
+            let prev = self.states[chain[k - 1] as usize].vals.clone();
+            if prev.is_empty() {
+                break;
+            }
+            let fp = self.states[si].fp;
+            if let Some(st) = self.step_for_trace(&prev, k as i64, fp) {
+                self.states[si].vals = st;
+            }
+        }
+    }
+
+    /// Reconstruct the first valid in-model successor of `pred` whose fingerprint equals `target_fp`.
+    fn step_for_trace(&mut self, pred: &[Value], level: i64, target_fp: u64) -> Option<Vec<Value>> {
+        let setup = self.setup;
+        let ev = setup.ev.clone();
+        let saved = ev.counters.get();
+        let mut c = saved;
+        c[0] = level;
+        ev.counters.set(c);
+        let nx = setup.next.first()?;
+        let nvars = setup.vars.len();
+        let mut found: Option<Vec<Value>> = None;
+        let buf = RefCell::new(vec![Value::Undef; nvars]);
+        ev.epoch.set(ev.epoch.get() + 1);
+        *ev.cur_label.borrow_mut() = None;
+        ev.splitting.set(false);
+        let _ = ev.with_frame(nx.nslots.get(), |ev| {
+            ev.enum_action(&nx.ex, Mode::Next, pred, &buf, &mut || {
+                if found.is_some() {
+                    return Ok(());
+                }
+                let st = buf.borrow().clone();
+                if st.iter().any(|v| matches!(v, Value::Undef)) {
+                    return Ok(());
+                }
+                if matches!(self.in_model(&st), Ok(true))
+                    && matches!(self.action_ok(pred, &st), Ok(true))
+                    && self.fp(&st).ok() == Some(target_fp)
+                {
+                    found = Some(st);
+                }
+                Ok(())
+            })
+        });
+        ev.counters.set(saved);
+        self.flush_output();
+        found
+    }
+
     fn print_trace(&mut self, idx: u32) {
-        self.replay_init();
         let mut chain = vec![];
         let mut i = idx;
         while i != NONE {
@@ -1102,6 +1210,7 @@ While working on the initial state:
             i = self.states[i as usize].parent;
         }
         chain.reverse();
+        self.ensure_chain_vals(&chain, true);
         self.rep.error(ec::TLC_BEHAVIOR_UP_TO_THIS_POINT, "The behavior up to this point is:");
         for (n, &si) in chain.iter().enumerate() {
             let label = if n == 0 {
@@ -1348,7 +1457,6 @@ Reason:
 
     /// like `print_trace_ext`; `last_label` names the action that produced `vals` when it cannot be recomputed from its fingerprint
     fn print_trace_ext_l(&mut self, parent: u32, vals: &[Value], last_label: Option<String>) {
-        self.replay_init();
         let mut chain = vec![];
         let mut i = parent;
         while i != NONE {
@@ -1356,6 +1464,7 @@ Reason:
             i = self.states[i as usize].parent;
         }
         chain.reverse();
+        self.ensure_chain_vals(&chain, true);
         self.rep.error(ec::TLC_BEHAVIOR_UP_TO_THIS_POINT, "The behavior up to this point is:");
         for (n, &si) in chain.iter().enumerate() {
             let l = if n == 0 {
@@ -1590,7 +1699,7 @@ Reason:
             };
             if self.fps.insert(fp) {
                 distinct_init += 1;
-                self.states.push(Rec { vals: st, parent: NONE, label: None, level: 1 });
+                self.states.push(Rec { vals: st, fp, parent: NONE, level: 1 });
                 if self.live {
                     let idx = self.states.len() as u32 - 1;
                     self.fp_index.insert(fp, idx);
@@ -1711,6 +1820,8 @@ Reason:
         // ---- breadth-first search
         let next = setup.next.first();
         let mut next_label: Option<LabelSpec> = None;
+        let buf = RefCell::new(vec![Value::Undef; nvars]);
+        let mut succs: Vec<Vec<Value>> = vec![];
         let mut head = 0usize;
         self.bfs_start = std::time::Instant::now();
         while head < self.states.len() {
@@ -1728,16 +1839,20 @@ Reason:
                 *self.setup.ev.pred_state.borrow_mut() = Some(self.states[head].vals.clone());
                 self.setup.ev.pred_id.set(self.setup.ev.pred_id.get() + 1);
             }
-            let cur = self.states[head].vals.clone();
+            let cur = if self.keep_vals {
+                self.states[head].vals.clone()
+            } else {
+                std::mem::take(&mut self.states[head].vals)
+            };
             ev.epoch.set(ev.epoch.get() + 1);
             let cur_level = self.states[head].level;
             self.set_counters(cur_level as i64, (self.states.len() - head - 1) as i64);
-            let mut succs: Vec<(Vec<Value>, Option<LabelSpec>)> = vec![];
+            succs.clear();
             let mut incomplete: Option<Vec<Value>> = None;
             prof_phase_on("enum");
             let t_enum = prof_now();
             if let Some(nx) = next {
-                let buf = RefCell::new(vec![Value::Undef; nvars]);
+                buf.borrow_mut().fill(Value::Undef);
                 // the label of the whole next-state relation: shared by every expanded state (`set_stop` replaces `base`, never mutates it)
                 let l0 = next_label.get_or_insert_with(|| LabelSpec { base: Rc::new(tlc_core::eval::LabelBase { name: std::sync::Arc::from(nx.name.as_str()), params: vec![], pnames: vec![] }), stop: Rc::as_ptr(&nx.ex) as usize });
                 *ev.cur_label.borrow_mut() = Some(l0.clone());
@@ -1751,11 +1866,14 @@ Reason:
                             }
                             return Ok(());
                         }
-                        succs.push((st, None));
+                        succs.push(st);
                         Ok(())
                     })
                 });
                 if let Err(e) = r {
+                    if !self.keep_vals {
+                        self.states[head].vals = cur;
+                    }
                     let e = self.replay_next(head, e);
                     self.flush_output();
                     let code = self.report_next_failure(&e);
@@ -1773,10 +1891,13 @@ Reason:
             prof_add(0, t_enum);
             self.flush_output();
             if let Some(st) = incomplete {
+                if !self.keep_vals {
+                    self.states[head].vals = cur;
+                }
                 let names: Vec<String> =
                     setup.vars.iter().enumerate().filter(|(i, _)| matches!(st[*i], Value::Undef)).map(|(_, v)| v.name.to_string()).collect();
                 // Java: ModelChecker.doNextSetErr: the text names the action unless the next-state relation has a single one
-                let (label, single) = self.incomplete_action(&cur);
+                let (label, single) = self.incomplete_action(&self.states[head].vals.clone());
                 let plural = if names.len() > 1 { "s are" } else { " is" };
                 let text = if single {
                     format!("Successor state is not completely specified by the next-state action. The following variable{} not defined: {}.\n", plural, names.join(", "))
@@ -1798,6 +1919,9 @@ Reason:
             let mut unseen_count: u32 = 0;
             let mut any_in_model = false;
             if nsucc == 0 && self.opts.check_deadlock && setup.check_deadlock {
+                if !self.keep_vals {
+                    self.states[head].vals = cur;
+                }
                 self.rep.error(ec::TLC_DEADLOCK_REACHED, "Deadlock reached.");
                 self.print_trace(head as u32);
                 self.post_after_trace(Some(head as u32), None);
@@ -1805,8 +1929,8 @@ Reason:
                 self.stats(self.states.len() - head - 1);
                 return Err(Stop::Exit(ec::exit_status::VIOLATION_DEADLOCK));
             }
-            let mut succ_it = succs.into_iter();
-            while let Some((st, label)) = succ_it.next() {
+            let mut succ_it = succs.drain(..);
+            while let Some(st) = succ_it.next() {
                 self.generated += 1;
                 self.set_counters(cur_level as i64 + 1, (self.states.len() - head - 1) as i64);
                 prof_phase_on("constraint");
@@ -1814,6 +1938,10 @@ Reason:
                 let ok = match self.in_model_from(&st, &cur).and_then(|m| if m { self.action_ok(&cur, &st) } else { Ok(false) }) {
                     Ok(b) => b,
                     Err(e) => {
+                        if !self.keep_vals {
+                            self.states[head].vals = cur;
+                        }
+                        drop(succ_it);
                         let code = self.report_err(&e, ec::exit_status::FAILURE_SPEC_EVAL);
                         self.print_trace(head as u32);
                         return Err(Stop::Exit(code));
@@ -1822,25 +1950,33 @@ Reason:
                 prof_phase_off();
                 prof_add(1, t_c);
                 let mut just_pushed = false;
-                let implied_vals = if self.setup.implied_actions.is_empty() { None } else { Some((st.clone(), label.clone())) };
+                let implied_vals = if self.setup.implied_actions.is_empty() { None } else { Some(st.clone()) };
                 if !ok && !self.setup.invariants.is_empty() {
                     // Java: a successor outside the model is not stored but is `unseen`: its invariants are still checked
                     let inv_r = self.check_invariants_from(&st, &cur);
                     match inv_r {
                         Ok(None) => {}
                         Ok(Some(name)) => {
+                            let need_exit = !self.opts.continue_after_error;
+                            if need_exit && !self.keep_vals {
+                                self.states[head].vals = cur.clone();
+                            }
                             self.flush_output();
                             self.rep.error(ec::TLC_INVARIANT_VIOLATED_BEHAVIOR, &format!("Invariant {} is violated.", name));
                             self.print_trace_ext(head as u32, &st);
                             self.post_after_trace(Some(head as u32), Some(&st));
                             let left = self.states.len() - head - 1;
                             self.stats(left);
-                            if !self.opts.continue_after_error {
+                            if need_exit {
                                 return Err(Stop::Exit(ec::exit_status::VIOLATION_SAFETY));
                             }
                         }
                         Err((e, name)) if is_eval_exception(e.code) && !e.not_ported => {
                             // Java: `doNextEvalFailed` reports the cause inside the message of the failed invariant
+                            if !self.keep_vals {
+                                self.states[head].vals = cur;
+                            }
+                            drop(succ_it);
                             self.flush_output();
                             self.rep.error(ec::TLC_INVARIANT_EVALUATION_FAILED, &format!("Evaluating invariant {} failed.\n{}", name, e.java_message()));
                             self.print_trace(head as u32);
@@ -1849,6 +1985,10 @@ Reason:
                             return Err(Stop::Exit(ec::exit_status::FAILURE_SAFETY_EVAL));
                         }
                         Err((e, name)) => {
+                            if !self.keep_vals {
+                                self.states[head].vals = cur;
+                            }
+                            drop(succ_it);
                             self.flush_output();
                             self.rep.error(ec::TLC_INVARIANT_EVALUATION_FAILED, &format!("Evaluating invariant {} failed.", name));
                             let code = self.report_err(&e, ec::exit_status::FAILURE_SAFETY_EVAL);
@@ -1863,6 +2003,10 @@ Reason:
                     let fp = match self.fp(&st) {
                         Ok(f) => f,
                         Err(e) => {
+                            if !self.keep_vals {
+                                self.states[head].vals = cur;
+                            }
+                            drop(succ_it);
                             if e.not_ported {
                                 let code = self.report_err(&e, ec::exit_status::FAILURE_SPEC_EVAL);
                                 return Err(Stop::Exit(code));
@@ -1916,7 +2060,7 @@ Reason:
                     if is_new {
                         unseen_count += 1;
                         let level = cur_level + 1;
-                        self.states.push(Rec { vals: st, parent: head as u32, label, level });
+                        self.states.push(Rec { vals: st, fp, parent: head as u32, level });
                         just_pushed = true;
                         if level > self.max_level {
                             self.max_level = level;
@@ -1930,6 +2074,9 @@ Reason:
                         match inv_r {
                             Ok(None) => {}
                             Ok(Some(name)) => {
+                                if !self.opts.continue_after_error && !self.keep_vals {
+                                    self.states[head].vals = cur.clone();
+                                }
                                 self.flush_output();
                                 self.rep.error(ec::TLC_INVARIANT_VIOLATED_BEHAVIOR, &format!("Invariant {} is violated.", name));
                                 self.print_trace(idx as u32);
@@ -1943,8 +2090,12 @@ Reason:
                                 return Err(Stop::Exit(ec::exit_status::VIOLATION_SAFETY));
                             }
                             Err((e, name)) => {
+                                if !self.keep_vals {
+                                    self.states[head].vals = cur;
+                                }
                                 self.flush_output();
                                 if is_eval_exception(e.code) && !e.fp_exc && !e.not_ported {
+                                    drop(succ_it);
                                     self.rep.error(ec::TLC_INVARIANT_EVALUATION_FAILED, &format!("Evaluating invariant {} failed.\n{}", name, e.java_message()));
                                     self.print_trace(idx as u32);
                                     // Java enqueues a successor only after its invariants were evaluated: the failing state is not queued
@@ -1963,6 +2114,7 @@ Reason:
                                     let code = self.replay_failed_invariant(&mut succ_it, head, cur_level);
                                     return Err(Stop::Exit(code));
                                 }
+                                drop(succ_it);
                                 self.rep.error(ec::TLC_INVARIANT_EVALUATION_FAILED, &format!("Evaluating invariant {} failed.", name));
                                 let code = self.report_err(&e, ec::exit_status::FAILURE_SAFETY_EVAL);
                                 self.print_trace(idx as u32);
@@ -1972,10 +2124,14 @@ Reason:
                     }
                 }
                 // Java: doNextCheckImplied: action properties are checked on every step, seen or not
-                if let Some((sv, lb)) = implied_vals {
+                if let Some(sv) = implied_vals {
                     match self.check_implied_actions(&cur, &sv) {
                         Ok(None) => {}
                         Ok(Some(name)) => {
+                            if !self.keep_vals {
+                                self.states[head].vals = cur;
+                            }
+                            drop(succ_it);
                             self.flush_output();
                             self.rep.error(ec::TLC_ACTION_PROPERTY_VIOLATED_BEHAVIOR, &format!("Action property {} is violated.", name));
                             self.print_trace_ext(head as u32, &sv);
@@ -1985,6 +2141,10 @@ Reason:
                             return Err(Stop::Exit(ec::error_constant_to_exit_status(ec::TLC_ACTION_PROPERTY_VIOLATED_BEHAVIOR)));
                         }
                         Err((e, name)) if is_eval_exception(e.code) && !e.not_ported => {
+                            if !self.keep_vals {
+                                self.states[head].vals = cur;
+                            }
+                            drop(succ_it);
                             self.flush_output();
                             self.rep.error(ec::TLC_ACTION_PROPERTY_EVALUATION_FAILED, &format!("Evaluating action property {} failed.\n{}", name, e.java_message()));
                             self.print_trace(head as u32);
@@ -1993,6 +2153,10 @@ Reason:
                             return Err(Stop::Exit(ec::exit_status::FAILURE_SAFETY_EVAL));
                         }
                         Err((e, name)) => {
+                            if !self.keep_vals {
+                                self.states[head].vals = cur;
+                            }
+                            drop(succ_it);
                             self.flush_output();
                             self.rep.error(ec::TLC_ACTION_PROPERTY_EVALUATION_FAILED, &format!("Evaluating action property {} failed.", name));
                             let code = self.report_err(&e, ec::exit_status::FAILURE_SAFETY_EVAL);
@@ -2676,6 +2840,7 @@ pub fn model_check(setup: &Rc<Setup>, opts: &TlcOptions, rep: &mut Reporter, sta
         no_summary: false,
         cur_head: None,
         uses_random,
+        keep_vals: live || uses_random || opts.continue_after_error,
         outdeg_on_exit: false,
         stats_done: false,
         // the parallel search does not record the behavior graph and cannot reproduce the per-state random choices

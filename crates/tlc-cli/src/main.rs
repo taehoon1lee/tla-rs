@@ -7,13 +7,13 @@
 //!
 //! This file is infrastructure: keep the protocol stable. Put semantics in the library crates.
 
-// The fast allocator uses the Win32 TLS API and reads the x86-64 TEB; other targets use the system allocator.
-#[cfg(all(windows, target_arch = "x86_64"))]
+// The fast allocator uses Win32 TEB TLS on Windows x86-64 and zero-destructor `thread_local!` on Unix.
+#[cfg(any(all(windows, target_arch = "x86_64"), unix))]
 mod alloc;
 #[cfg(feature = "sprof")]
 mod sprof;
 
-#[cfg(all(windows, target_arch = "x86_64"))]
+#[cfg(any(all(windows, target_arch = "x86_64"), unix))]
 #[global_allocator]
 static GLOBAL: alloc::FastAlloc = alloc::FastAlloc;
 
@@ -51,7 +51,11 @@ fn parse_tlc_args(args: &[String]) -> TlcOptions {
             "-tool" => o.tool = true,
             "-workers" => {
                 let v = val(&mut i);
-                o.workers = if v == "auto" { 1 } else { num(v) as usize };
+                o.workers = if v == "auto" {
+                    std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
+                } else {
+                    num(v).max(1) as usize
+                };
             }
             "-fp" => o.fp_index = num(val(&mut i)),
             "-seed" => o.seed = num(val(&mut i)),

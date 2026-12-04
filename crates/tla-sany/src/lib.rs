@@ -104,8 +104,18 @@ pub fn frontend_opts(
 /// analyse it against the specification's module table and level-check it.
 pub fn analyze_generated_module(spec: &Spec, resolver: &Resolver, src: &str) -> Result<std::rc::Rc<sem::ModuleNode>, String> {
     let sem_spec = spec.sem.as_ref().ok_or_else(|| "the specification has not been analysed".to_string())?;
+    analyze_generated_module_with(&spec.obj, sem_spec, resolver, src)
+}
+
+/// Variant of [`analyze_generated_module`] taking an already-analysed `SemSpec` and shared `SpecObj`.
+pub fn analyze_generated_module_with(
+    obj: &modules::SpecObj,
+    sem_spec: &analyze::SemSpec,
+    resolver: &Resolver,
+    src: &str,
+) -> Result<std::rc::Rc<sem::ModuleNode>, String> {
     let parsed = parser::parse_source(src).map_err(|e| e.text)?;
-    let mut an = analyze::Analyzer::new(&spec.obj, true);
+    let mut an = analyze::Analyzer::new(obj, true);
     an.table = sem_spec.modules.clone();
     // dependencies in dependency order (post-order walk), each analysed once
     fn collect(

@@ -78,16 +78,20 @@ pub struct Graph {
     nodes: Vec<GNode>,
     init: Vec<u32>,
     alen: usize,
+    slen: usize,
 }
 
 impl Graph {
     pub fn size(&self) -> usize {
         self.nodes.len()
     }
+    #[inline(always)]
     fn check_action_all(&self, n: u32, i: usize, idxs: &[usize]) -> bool {
         let nd = &self.nodes[n as usize];
-        idxs.iter().all(|&j| nd.check_action[i * self.alen + j])
+        let base = i * self.alen;
+        idxs.iter().all(|&j| nd.check_action[base + j])
     }
+    #[inline(always)]
     fn check_action_one(&self, n: u32, i: usize, j: usize) -> bool {
         self.nodes[n as usize].check_action[i * self.alen + j]
     }
@@ -179,7 +183,7 @@ pub fn build_graph(ev: &Ev, store: &dyn States, succ: &[Vec<u32>], gen: Option<&
         edge_checks.insert((s, i as u32), v.clone());
         Ok(v)
     };
-    let mut g = Graph { nodes: vec![], init: vec![], alen };
+    let mut g = Graph { nodes: vec![], init: vec![], alen, slen: oos.check_state.len() };
     match &oos.tableau {
         None => {
             for s in 0..nstates as u32 {
@@ -196,7 +200,7 @@ pub fn build_graph(ev: &Ev, store: &dyn States, succ: &[Vec<u32>], gen: Option<&
             let mut index: HashMap<(u32, i32), u32> = HashMap::default();
             // memo: (successor state, tableau node) -> consistent?  (keyed by the edge when edges carry their own states)
             let mut consistent: HashMap<(u64, usize), bool> = HashMap::default();
-            let mut is_consistent = |s: u32, vals: Option<&[Value]>, key: u64, t: usize, consistent: &mut HashMap<(u64, usize), bool>| -> R<bool> {
+            let is_consistent = |s: u32, vals: Option<&[Value]>, key: u64, t: usize, consistent: &mut HashMap<(u64, usize), bool>| -> R<bool> {
                 if let Some(b) = consistent.get(&(key, t)) {
                     return Ok(*b);
                 }
@@ -434,7 +438,7 @@ fn build_graph_incr(
         tb,
         gen,
         gen_fn,
-        g: Graph { nodes: vec![], init: vec![], alen: oos.check_action.len() },
+        g: Graph { nodes: vec![], init: vec![], alen: oos.check_action.len(), slen: oos.check_state.len() },
         index: HashMap::default(),
         rec: vec![vec![]; n],
         done: vec![false; n],
@@ -564,15 +568,33 @@ enum Item {
     Marker(u32),
 }
 
-/// `LiveWorker.checkSccs` for one possible error model: `Some(lasso)` when a counterexample exists
-pub fn check_sccs(ev: &Ev, store: &dyn States, g: &Graph, oos: &Oos, pem: &Pem) -> R<Option<Lasso>> {
-    let n = g.nodes.len();
+/// `LiveWorker.checkSccs` for a group of PEMs sharing the same `ea_action` list (H21).
+/// Preserves exact earliest-PEM, first-SCC order by tracking `best` and stopping as soon as `next_unchecked` wins.
+fn check_sccs_group(
+    g: &Graph,
+    oos: &Oos,
+    ea_action: &[usize],
+    pem_indices: &[usize],
+    min_unchecked_pem: usize,
+    best: &mut Option<(usize, u32, Vec<u32>)>,
+) {
+    let n = g.size();
     let mut link: Vec<u64> = vec![0; n];
     let mut node_queue: VecDeque<u32> = g.init.iter().copied().collect();
     let mut com_stack: Vec<u32> = vec![];
-    let eaaction = &pem.ea_action;
+    let mut in_com_mark: Vec<u32> = vec![0; n];
+    let mut mark_gen: u32 = 0;
+    let mut com: Vec<u32> = vec![];
+    let mut dfs: Vec<Item> = vec![];
+    let mut ae_state = vec![false; g.slen];
+    let mut ae_action = vec![false; g.alen];
+    let mut promise_res = vec![false; oos.promises.len()];
+    let need_ae_act = pem_indices.iter().any(|&pi| !oos.pems[pi].ae_action.is_empty());
+
     while let Some(root) = node_queue.pop_front() {
-        let mut dfs: Vec<Item> = vec![Item::Node(root), Item::Low(MAX_PTR)];
+        dfs.clear();
+        dfs.push(Item::Node(root));
+        dfs.push(Item::Low(MAX_PTR));
         let mut new_link = MAX_PTR;
         while dfs.len() >= 2 {
             let low = match dfs.pop() {
@@ -582,8 +604,25 @@ pub fn check_sccs(ev: &Ev, store: &dyn States, g: &Graph, oos: &Oos, pem: &Pem) 
             match dfs.pop().unwrap() {
                 Item::Marker(cur) => {
                     if link[cur as usize] == low {
-                        if let Some(l) = check_component(ev, store, g, oos, pem, cur, &mut com_stack, &mut link)? {
-                            return Ok(Some(l));
+                        if check_component_group(
+                            g,
+                            oos,
+                            ea_action,
+                            pem_indices,
+                            need_ae_act,
+                            cur,
+                            &mut com_stack,
+                            &mut link,
+                            &mut in_com_mark,
+                            &mut mark_gen,
+                            &mut com,
+                            &mut ae_state,
+                            &mut ae_action,
+                            &mut promise_res,
+                            best,
+                        ) && best.as_ref().is_some_and(|(bp, _, _)| *bp == min_unchecked_pem)
+                        {
+                            return;
                         }
                     }
                     let plow = match dfs.pop() {
@@ -602,10 +641,9 @@ pub fn check_sccs(ev: &Ev, store: &dyn States, g: &Graph, oos: &Oos, pem: &Pem) 
                         let mut next_low = new_link;
                         new_link += 1;
                         let gn = &g.nodes[cur as usize];
-                        for i in 0..gn.succ.len() {
-                            let next = gn.succ[i];
+                        for (i, &next) in gn.succ.iter().enumerate() {
                             let next_link = link[next as usize];
-                            if g.check_action_all(cur, i, eaaction) {
+                            if g.check_action_all(cur, i, ea_action) {
                                 if next_link < MAX_PTR {
                                     dfs.push(Item::Node(next));
                                 } else {
@@ -624,87 +662,119 @@ pub fn check_sccs(ev: &Ev, store: &dyn States, g: &Graph, oos: &Oos, pem: &Pem) 
             }
         }
     }
-    Ok(None)
 }
 
 /// a node has a self loop satisfying the EA actions
 fn is_stuttering(g: &Graph, n: u32, eaaction: &[usize]) -> bool {
     let nd = &g.nodes[n as usize];
-    for i in 0..nd.succ.len() {
-        if nd.succ[i] == n {
+    for (i, &nx) in nd.succ.iter().enumerate() {
+        if nx == n {
             return g.check_action_all(n, i, eaaction);
         }
     }
     false
 }
 
-/// `LiveWorker.checkComponent`
+/// `LiveWorker.checkComponent` across all PEMs sharing `ea_action`.
 #[allow(clippy::too_many_arguments)]
-fn check_component(
-    ev: &Ev,
-    store: &dyn States,
+fn check_component_group(
     g: &Graph,
     oos: &Oos,
-    pem: &Pem,
+    ea_action: &[usize],
+    pem_indices: &[usize],
+    need_ae_act: bool,
     node: u32,
     com_stack: &mut Vec<u32>,
     link: &mut [u64],
-) -> R<Option<Lasso>> {
+    in_com_mark: &mut [u32],
+    mark_gen: &mut u32,
+    com: &mut Vec<u32>,
+    ae_state: &mut [bool],
+    ae_action: &mut [bool],
+    promise_res: &mut [bool],
+    best: &mut Option<(usize, u32, Vec<u32>)>,
+) -> bool {
     let mut n1 = com_stack.pop().unwrap();
-    if n1 == node && !is_stuttering(g, n1, &pem.ea_action) {
+    if n1 == node && !is_stuttering(g, n1, ea_action) {
         link[node as usize] = MAX_LINK;
-        return Ok(None);
+        return false;
     }
     // the component (in the order the nodes are popped)
-    let mut com: Vec<u32> = vec![];
+    com.clear();
+    *mark_gen = mark_gen.wrapping_add(1);
+    if *mark_gen == 0 {
+        in_com_mark.fill(0);
+        *mark_gen = 1;
+    }
+    let gen = *mark_gen;
     loop {
         com.push(n1);
         link[n1 as usize] = MAX_LINK;
+        in_com_mark[n1 as usize] = gen;
         if n1 == node {
             break;
         }
         n1 = com_stack.pop().unwrap();
     }
-    let in_com: HashSet<u32> = com.iter().copied().collect();
-    let mut ae_state = vec![false; pem.ae_state.len()];
-    let mut ae_action = vec![false; pem.ae_action.len()];
-    let mut promise_res = vec![false; oos.promises.len()];
-    for &c in &com {
-        let nd = &g.nodes[c as usize];
-        for (i, &idx) in pem.ae_state.iter().enumerate() {
-            if !ae_state[i] {
-                ae_state[i] = nd.check_state[idx];
+    if let Some(tb) = &oos.tableau {
+        if !oos.promises.is_empty() {
+            promise_res.fill(false);
+            for &c in com.iter() {
+                let par = &tb.nodes[g.nodes[c as usize].tidx as usize].par;
+                for (i, p) in oos.promises.iter().enumerate() {
+                    if !promise_res[i] && par.is_fulfilling(p) {
+                        promise_res[i] = true;
+                    }
+                }
+            }
+            if promise_res.iter().any(|b| !b) {
+                return false;
             }
         }
-        if !pem.ae_action.is_empty() {
+    }
+    if !ae_state.is_empty() {
+        ae_state.fill(false);
+        for &c in com.iter() {
+            let cs = &g.nodes[c as usize].check_state;
+            for (i, b) in cs.iter().enumerate() {
+                if *b {
+                    ae_state[i] = true;
+                }
+            }
+        }
+    }
+    if need_ae_act && !ae_action.is_empty() {
+        ae_action.fill(false);
+        for &c in com.iter() {
+            let nd = &g.nodes[c as usize];
             for (i, &nx) in nd.succ.iter().enumerate() {
-                if !in_com.contains(&nx) {
+                if in_com_mark[nx as usize] != gen {
                     continue;
                 }
-                if !g.check_action_all(c, i, &pem.ea_action) {
+                if !g.check_action_all(c, i, ea_action) {
                     continue;
                 }
-                for (j, &idx) in pem.ae_action.iter().enumerate() {
-                    if !ae_action[j] {
-                        ae_action[j] = g.check_action_one(c, i, idx);
+                let base = i * g.alen;
+                for j in 0..g.alen {
+                    if nd.check_action[base + j] {
+                        ae_action[j] = true;
                     }
                 }
             }
         }
-        if let Some(tb) = &oos.tableau {
-            let par = &tb.nodes[nd.tidx as usize].par;
-            for (i, p) in oos.promises.iter().enumerate() {
-                if par.is_fulfilling(p) {
-                    promise_res[i] = true;
-                }
-            }
+    }
+    let cap = best.as_ref().map_or(usize::MAX, |(bp, _, _)| *bp);
+    for &pi in pem_indices {
+        if pi >= cap {
+            break;
+        }
+        let pem = &oos.pems[pi];
+        if pem.ae_state.iter().all(|&idx| ae_state[idx]) && pem.ae_action.iter().all(|&idx| ae_action[idx]) {
+            *best = Some((pi, node, com.clone()));
+            return true;
         }
     }
-    if ae_state.iter().any(|b| !b) || ae_action.iter().any(|b| !b) || promise_res.iter().any(|b| !b) {
-        return Ok(None);
-    }
-    let _ = ev;
-    Ok(Some(build_lasso(g, oos, pem, node, &com, store)))
+    false
 }
 
 /// `AbstractDiskGraph.getPath`: breadth-first search from the initial nodes; the path (init .. target) as nodes
@@ -845,7 +915,6 @@ fn build_lasso(g: &Graph, oos: &Oos, pem: &Pem, root: u32, com: &[u32], _store: 
                     Some(c) => c,
                     None => {
                         // cannot happen for a strongly connected component
-                        has_unvisited = true;
                         next2 = Some(cur);
                         break;
                     }
@@ -951,12 +1020,48 @@ pub fn build_all(ev: &Ev, store: &dyn States, succ: &[Vec<u32>], gen: Option<&[V
 }
 
 /// `LiveWorker.call` over all orders of solution: the first counterexample found
-pub fn find_counterexample(ev: &Ev, store: &dyn States, graphs: &[Graph], oss: &[Oos]) -> R<Option<(usize, Lasso)>> {
+pub fn find_counterexample(_ev: &Ev, store: &dyn States, graphs: &[Graph], oss: &[Oos]) -> R<Option<(usize, Lasso)>> {
     for (i, (oos, g)) in oss.iter().zip(graphs.iter()).enumerate() {
-        for pem in &oos.pems {
-            if let Some(l) = check_sccs(ev, store, g, oos, pem)? {
-                return Ok(Some((i, l)));
+        if oos.pems.is_empty() {
+            continue;
+        }
+        // Group PEMs by their normalized `ea_action` key so each distinct edge filter runs Tarjan SCC DFS only once.
+        let mut groups: Vec<(Vec<usize>, Vec<usize>)> = Vec::new();
+        let mut by_ea: std::collections::HashMap<Vec<usize>, usize> = std::collections::HashMap::new();
+        for (pem_idx, pem) in oos.pems.iter().enumerate() {
+            let mut key = pem.ea_action.clone();
+            key.sort_unstable();
+            key.dedup();
+            if let Some(&gi) = by_ea.get(&key) {
+                groups[gi].1.push(pem_idx);
+            } else {
+                let gi = groups.len();
+                by_ea.insert(key.clone(), gi);
+                groups.push((key, vec![pem_idx]));
             }
+        }
+        let mut best: Option<(usize, u32, Vec<u32>)> = None;
+        let mut finished = vec![false; oos.pems.len()];
+        let mut next_unchecked = 0usize;
+        for (ea_action, pems) in &groups {
+            if let Some((bp, _, _)) = &best {
+                if pems[0] >= *bp {
+                    break;
+                }
+            }
+            check_sccs_group(g, oos, ea_action, pems, next_unchecked, &mut best);
+            for &pi in pems {
+                finished[pi] = true;
+            }
+            while next_unchecked < finished.len() && finished[next_unchecked] {
+                next_unchecked += 1;
+            }
+            if best.as_ref().is_some_and(|(bp, _, _)| *bp <= next_unchecked) {
+                break;
+            }
+        }
+        if let Some((pem_idx, root, com)) = best {
+            return Ok(Some((i, build_lasso(g, oos, &oos.pems[pem_idx], root, &com, store))));
         }
     }
     Ok(None)

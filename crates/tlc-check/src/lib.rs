@@ -108,7 +108,7 @@ pub fn run(opts: &TlcOptions, resolver: &Resolver, rep: &mut Reporter) -> i32 {
         }
     };
     // ---- the user's Java overrides of modules (Java: `SpecProcessor.processModuleOverrides`)
-    {
+    let has_user_overrides = {
         let dir = opts.spec_file().parent().map(|p| p.to_path_buf()).unwrap_or_default();
         let dir = if dir.as_os_str().is_empty() { std::path::PathBuf::from(".") } else { dir };
         let uo = tlc_core::classfile::load_user_overrides(&dir, sem);
@@ -119,8 +119,10 @@ pub fn run(opts: &TlcOptions, resolver: &Resolver, rep: &mut Reporter) -> i32 {
                 rep.info(*code, text);
             }
         }
+        let has = !uo.values.is_empty();
         tlc_core::spec::set_user_overrides(uo.values);
-    }
+        has
+    };
     // ---- spec processing
     let analyze = |src: &str| tla_sany::analyze_generated_module(&spec, resolver, src);
     let mut setup = match spec::setup(sem, &cfg, opts.max_set_size, opts.seed, &analyze) {
@@ -180,18 +182,25 @@ to an element in its putative domain.".to_string()
             eprintln!("TOK {} {}", n, tla_sany::intern::intern(n));
         }
     }
-    // `-workers N`: each worker thread of the parallel search builds its own evaluator state from the same files
+    // `-workers N`: each worker thread of the parallel search builds its own evaluator state while sharing the immutable parsed AST (`spec.obj`)
     let make_worker_setup = || -> Option<spec::Setup> {
         let mut sink = std::io::sink();
         // the configuration holds `Rc` values: every thread parses its own
         let cfg = config::parse(&cfg_text).ok()?;
-        let spec = tla_sany::frontend(&opts.spec_file(), resolver, &mut sink).ok()?;
-        let sem = spec.sem.as_ref()?;
-        let dir = opts.spec_file().parent().map(|p| p.to_path_buf()).unwrap_or_default();
-        let dir = if dir.as_os_str().is_empty() { std::path::PathBuf::from(".") } else { dir };
-        tlc_core::spec::set_user_overrides(tlc_core::classfile::load_user_overrides(&dir, sem).values);
-        let analyze = |src: &str| tla_sany::analyze_generated_module(&spec, resolver, src);
-        let setup = spec::setup(sem, &cfg, opts.max_set_size, opts.seed, &analyze).ok();
+        let outcome = tla_sany::driver::analyze_spec(&spec.obj, &mut sink, true, true);
+        if outcome.error_level != 0 {
+            return None;
+        }
+        let worker_sem = outcome.spec?;
+        if has_user_overrides {
+            let dir = opts.spec_file().parent().map(|p| p.to_path_buf()).unwrap_or_default();
+            let dir = if dir.as_os_str().is_empty() { std::path::PathBuf::from(".") } else { dir };
+            tlc_core::spec::set_user_overrides(tlc_core::classfile::load_user_overrides(&dir, &worker_sem).values);
+        } else {
+            tlc_core::spec::set_user_overrides(Default::default());
+        }
+        let analyze = |src: &str| tla_sany::analyze_generated_module_with(&spec.obj, &worker_sem, resolver, src);
+        let setup = spec::setup(&worker_sem, &cfg, opts.max_set_size, opts.seed, &analyze).ok();
         let _ = spec::take_pending_warnings();
         setup
     };

@@ -229,7 +229,7 @@ fn real(_: &Ev, _: &mut Vec<Slot>, s0: &[Value], s1: &[Value]) -> R<Value> {
 // ---------------------------------------------------------------------------------------------- Sequences
 
 /// the elements of a sequence without copying them (the `Rc` of the tuple is shared)
-fn as_seq_rc(v: &Value, who: &str) -> R<Rc<Vec<Value>>> {
+fn as_seq_rc(v: &Value, who: &str) -> R<Rc<ValVec>> {
     match v {
         Value::Tuple(t) => Ok(t.clone()),
         Value::FcnLam(_) => match v.force_fcn()? {
@@ -312,7 +312,7 @@ fn concat2(x: &Value, y: &Value) -> R<Value> {
             _ => evaluating(r"t \o s", "string", y),
         };
     }
-    let seq_of = |v: &Value| -> R<Option<Rc<Vec<Value>>>> {
+    let seq_of = |v: &Value| -> R<Option<Rc<ValVec>>> {
         Ok(match v {
             Value::Tuple(t) => Some(t.clone()),
             Value::FcnLam(_) => match v.force_fcn()? {
