@@ -550,7 +550,9 @@ mod tests {
     #[test]
     fn atomic_fp_table_concurrent_inserts_and_grows() {
         let mut seen = FpSet::with_capacity(16);
-        for k in 0..5u64 {
+        assert!(seen.insert(0));
+        assert!(!seen.insert(1));
+        for k in 2..5u64 {
             assert!(seen.insert(k));
         }
         let shared = Shared {

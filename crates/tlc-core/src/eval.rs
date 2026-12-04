@@ -46,7 +46,7 @@ pub fn node_kind(n: &Node) -> String {
         Node::SetEnum(_) => "SetEnum".into(),
         Node::FcnApply(..) => "FcnApply".into(),
         Node::Record(..) => "Record".into(),
-        Node::SubsetOf { .. } => "SubsetOf".into(),
+        Node::SubsetOf(..) => "SubsetOf".into(),
         Node::SetOfAll(..) => "SetOfAll".into(),
         Node::FcnCons(..) => "FcnCons".into(),
         Node::Memo(m) => format!("Memo({})", node_kind(&m.inner)),
@@ -1164,7 +1164,7 @@ impl Ev {
     /// `eval_eq_placed`.  Kept out of `eval_inner` so that its stack frame stays small; the other operands take the plain code.
     #[inline(never)]
     fn eval_eq(&self, a: &Ex, b: &Ex, neg: bool, s0: &[Value], s1: &[Value]) -> R<Value> {
-        if matches!(&**a, Node::Var(_) | Node::FcnApply(..)) {
+        if matches!(&**a, Node::Var(_) | Node::FcnApply(..) | Node::Record(..)) {
             return self.eval_eq_placed(a, b, neg, s0, s1);
         }
         let x = self.eval(a, s0, s1)?;
@@ -1189,7 +1189,7 @@ impl Ev {
         if let Node::Const(c) = &**b {
             return Ok(Value::Bool(x.eq_val(c)? != neg));
         }
-        if matches!(&**b, Node::Var(_) | Node::FcnApply(..)) {
+        if matches!(&**b, Node::Var(_) | Node::FcnApply(..) | Node::Record(..)) {
             if let Some(y) = self.place(b, s0) {
                 return Ok(Value::Bool(x.eq_val(y)? != neg));
             }
@@ -1201,7 +1201,7 @@ impl Ev {
     /// `a \in b` / `a \notin b` (a left operand that is a read path over the state: `eval_in_placed`)
     #[inline(never)]
     fn eval_in(&self, a: &Ex, b: &Ex, neg: bool, s0: &[Value], s1: &[Value]) -> R<Value> {
-        if matches!(&**a, Node::Var(_) | Node::FcnApply(..)) {
+        if matches!(&**a, Node::Var(_) | Node::FcnApply(..) | Node::Record(..)) {
             return self.eval_in_placed(a, b, neg, s0, s1);
         }
         let x = self.eval(a, s0, s1)?;
@@ -1242,7 +1242,7 @@ impl Ev {
     /// `r.field` (a record that is a read path over the state is not cloned: `eval_record_placed`)
     #[inline(never)]
     fn eval_record(&self, r: &Ex, field: u32, s0: &[Value], s1: &[Value]) -> R<Value> {
-        if matches!(&**r, Node::Var(_) | Node::FcnApply(..)) {
+        if matches!(&**r, Node::Var(_) | Node::FcnApply(..) | Node::Record(..)) {
             if let Some(rv) = self.place(r, s0) {
                 return Self::record_field(rv, field);
             }
@@ -1289,12 +1289,25 @@ impl Ev {
                         Some(Value::Undef) | None => None,
                         Some(v) => base.apply_ref(v),
                     },
-                    Node::FcnApply(..) => {
+                    Node::FcnApply(..) | Node::Record(..) => {
                         let av = self.place(a, s0)?;
                         base.apply_ref(av)
                     }
                     _ => None,
                 }
+            }
+            Node::Record(r, field) => {
+                let rv = self.place(r, s0)?;
+                if let Value::Fcn(f) = rv {
+                    for (d, v) in f.dom.iter().zip(f.vals.iter()) {
+                        if let Value::Str(id) = d {
+                            if *id == *field {
+                                return Some(v);
+                            }
+                        }
+                    }
+                }
+                None
             }
             _ => None,
         }
@@ -1534,7 +1547,7 @@ impl Ev {
                 }
                 nf(self, &mut vec![Slot::V(x), Slot::V(y)], s0, s1)
             }
-            Node::Call(d, args, _loc) => self.call_def(d, args, s0, s1),
+            Node::Call(d, args) => self.call_def(d, args, s0, s1),
             Node::CallLocal(i, args) => match self.get_slot(*i) {
                 Slot::Op(c) => self.apply_closure(&c, args, s0, s1),
                 _ => fail("An operator parameter was applied but is not bound to an operator."),
@@ -1620,7 +1633,7 @@ impl Ev {
             }
             Node::FcnApply(f, a) => {
                 // `x[a][b]...`: every step is a reference into the state, only the result is cloned
-                if matches!(&**f, Node::FcnApply(..)) {
+                if matches!(&**f, Node::FcnApply(..) | Node::Record(..)) {
                     if let Some(v) = self.place(e, s0) {
                         return Ok(v.clone());
                     }
@@ -1688,7 +1701,7 @@ impl Ev {
                 Ok(Value::Bool(result))
             }
             // large arms live in `eval_heavy` so that this hot, recursive function keeps a small stack frame
-            Node::CallDecl(..) | Node::LetRec(..) | Node::Times(..) | Node::SubsetOf{ .. } | Node::SetOfAll(..) | Node::FcnCons(..) | Node::SetOfFcns(..) | Node::RcdCons(..) | Node::SetOfRcds(..) | Node::Except(..) | Node::ActionSub { .. } | Node::Choose(..) | Node::SubstIn(..) | Node::Temporal(..) | Node::Unsupported(..) | Node::Fail(..) | Node::Memo(..) => self.eval_heavy(e, s0, s1),
+            Node::CallDecl(..) | Node::LetRec(..) | Node::Times(..) | Node::SubsetOf(..) | Node::SetOfAll(..) | Node::FcnCons(..) | Node::SetOfFcns(..) | Node::RcdCons(..) | Node::SetOfRcds(..) | Node::Except(..) | Node::ActionSub { .. } | Node::Choose(..) | Node::SubstIn(..) | Node::Temporal(..) | Node::Unsupported(..) | Node::Fail(..) | Node::Memo(..) => self.eval_heavy(e, s0, s1),
         }
     }
 
@@ -1829,7 +1842,9 @@ to arguments ({}), which is undefined.", dr.name, shown.join(", ")));
                 note_source(&r, Rc::as_ptr(e) as usize);
                 Ok(r)
             }
-            Node::SubsetOf { bound, pred, .. } => {
+            Node::SubsetOf(n) => {
+                let bound = &n.bound;
+                let pred = &n.pred;
                 let base = self.eval(&bound.set, s0, s1)?;
                 if !base.is_set_like() {
                     return fail(format!("Attempted to construct a set of the form {{x \\in S : P}} where S is not a set:\n{}", base.to_tla()));
@@ -1873,7 +1888,11 @@ to arguments ({}), which is undefined.", dr.name, shown.join(", ")));
                 })?;
                 Value::set_from(out)
             }
-            Node::FcnCons(bounds, body, self_slot, pure_body) => {
+            Node::FcnCons(fc) => {
+                let bounds = &fc.bounds;
+                let body = &fc.body;
+                let self_slot = &fc.self_slot;
+                let pure_body = &fc.pure_body;
                 if bounds.len() == 1 {
                     let b = &bounds[0];
                     let dom = self.eval(&b.set, s0, s1)?;
@@ -1995,16 +2014,16 @@ to arguments ({}), which is undefined.", dr.name, shown.join(", ")));
                 note_source(&v, Rc::as_ptr(e) as usize);
                 Ok(v)
             }
-            Node::RcdCons(fields, dom, pos) => {
+            Node::RcdCons(rc) => {
                 // the fields are evaluated in the order written; the values are stored in the order of the shared domain
-                if fields.is_empty() {
+                if rc.fields.is_empty() {
                     return Ok(Value::record(vec![]));
                 }
-                let mut vals = vec![Value::Undef; fields.len()];
-                for (i, (_, x)) in fields.iter().enumerate() {
-                    vals[pos[i]] = self.eval(x, s0, s1)?;
+                let mut vals = vec![Value::Undef; rc.fields.len()];
+                for (i, (_, x)) in rc.fields.iter().enumerate() {
+                    vals[rc.pos[i]] = self.eval(x, s0, s1)?;
                 }
-                Ok(Value::Fcn(Rc::new(Fcn::new(dom.clone(), vals))))
+                Ok(Value::Fcn(Rc::new(Fcn::new(rc.dom.clone(), vals))))
             }
             Node::SetOfRcds(fields) => {
                 let mut v = Vec::with_capacity(fields.len());
@@ -2019,8 +2038,10 @@ to arguments ({}), which is undefined.", dr.name, shown.join(", ")));
                 note_source(&r, Rc::as_ptr(e) as usize);
                 Ok(r)
             }
-            Node::Except(f, specs, floc) => {
-                let mut cur = self.eval(f, s0, s1)?;
+            Node::Except(ex) => {
+                let mut cur = self.eval(&ex.f, s0, s1)?;
+                let specs = &ex.specs;
+                let floc = &ex.floc;
                 // fast path: `[f EXCEPT ![i] = e]`
                 if specs.len() == 1 && specs[0].path.len() == 1 {
                     if let PathIr::Index(x) = &specs[0].path[0] {
@@ -2083,21 +2104,21 @@ to arguments ({}), which is undefined.", dr.name, shown.join(", ")));
                     "Attempted to compute the value of an expression of form\nCHOOSE x \\in S: P, but no element of S satisfied P."
                 ))
             }
-            Node::SubstIn(subs, body, cacheable, cache) => {
+            Node::SubstIn(sn) => {
                 let saved = self.substs.borrow().clone();
-                if *cacheable {
-                    let hit = match &*cache.borrow() {
+                if sn.cacheable {
+                    let hit = match &*sn.cache.borrow() {
                         Some((outer, res)) if outer.same(&saved) => Some(res.clone()),
                         _ => None,
                     };
                     if let Some(res) = hit {
                         *self.substs.borrow_mut() = res;
-                        let r = self.eval(body, s0, s1);
+                        let r = self.eval(&sn.body, s0, s1);
                         *self.substs.borrow_mut() = saved;
                         return r;
                     }
                 }
-                for (decl, a) in subs {
+                for (decl, a) in &sn.subs {
                     let slot = match self.eval_arg(a, s0, s1) {
                         Ok(sl) => sl,
                         Err(e) => {
@@ -2108,16 +2129,16 @@ to arguments ({}), which is undefined.", dr.name, shown.join(", ")));
                     let next = self.substs.borrow().push(SubstEntry { decl: *decl, slot });
                     *self.substs.borrow_mut() = next;
                 }
-                if *cacheable {
-                    *cache.borrow_mut() = Some((saved.clone(), self.substs.borrow().clone()));
+                if sn.cacheable {
+                    *sn.cache.borrow_mut() = Some((saved.clone(), self.substs.borrow().clone()));
                 }
-                let r = self.eval(body, s0, s1);
+                let r = self.eval(&sn.body, s0, s1);
                 *self.substs.borrow_mut() = saved;
                 r
             }
             Node::Temporal(_) => fail("Attempted to evaluate a temporal formula in a context where only state predicates are allowed."),
             Node::Unsupported(what) => not_ported(format!("tlc-rs: unsupported construct: {}", what)),
-            Node::Fail(msg) => fail(msg.clone()),
+            Node::Fail(msg) => fail(msg.to_string()),
             _ => unreachable!("eval_heavy: not a heavy node"),
         }
     }

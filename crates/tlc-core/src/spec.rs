@@ -731,7 +731,10 @@ is not defined in the specification.", name),
     }
     ev.setup_phase.set(false);
     // source info for action labels
-    *setup.ev.node_info.borrow_mut() = std::mem::take(&mut setup.comp.node_info).into_iter().collect();
+    *setup.ev.node_info.borrow_mut() = std::mem::take(&mut setup.comp.node_info)
+        .into_iter()
+        .filter_map(|(k, (v, w))| (w.strong_count() > 0).then_some((k, v)))
+        .collect();
     setup.ev.warnings.borrow_mut().extend(take_pending_warnings());
     Ok(setup)
 }

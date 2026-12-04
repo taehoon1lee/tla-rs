@@ -203,7 +203,7 @@ impl Walk {
                 !dr.is_var
             }
             Node::CallDecl(..) | Node::CallLocal(..) => false,
-            Node::Call(d, args, _) => args.iter().all(|a| self.arg(a)) && self.def(d),
+            Node::Call(d, args) => args.iter().all(|a| self.arg(a)) && self.def(d),
             Node::Bi(b, es) => bi_pure(*b) && self.all(es),
             Node::And(es) | Node::Or(es) | Node::Tuple(es) | Node::SetEnum(es) | Node::Times(es) => self.all(es),
             Node::Not(x) => self.node(x),
@@ -212,24 +212,25 @@ impl Walk {
             }
             Node::FcnApply(a, b) | Node::SetOfFcns(a, b) => self.node(a) && self.node(b),
             Node::Record(x, _) => self.node(x),
-            Node::SubsetOf { bound, pred, .. } => {
-                self.bind(bound.slot, bound.nvars);
-                self.node(&bound.set) && self.node(pred)
+            Node::SubsetOf(n) => {
+                self.bind(n.bound.slot, n.bound.nvars);
+                self.node(&n.bound.set) && self.node(&n.pred)
             }
             Node::SetOfAll(x, bs) => self.node(x) && self.bounds(bs),
-            Node::FcnCons(bs, body, self_slot, _) => {
-                if let Some(s) = self_slot {
-                    self.bind(*s, 1);
+            Node::FcnCons(n) => {
+                if let Some(s) = n.self_slot {
+                    self.bind(s, 1);
                 }
-                self.bounds(bs) && self.node(body)
+                self.bounds(&n.bounds) && self.node(&n.body)
             }
-            Node::RcdCons(fs, ..) | Node::SetOfRcds(fs) => fs.iter().all(|(_, x)| self.node(x)),
-            Node::Except(x, specs, _) => {
-                for sp in specs.iter() {
+            Node::RcdCons(n) => n.fields.iter().all(|(_, x)| self.node(x)),
+            Node::SetOfRcds(fs) => fs.iter().all(|(_, x)| self.node(x)),
+            Node::Except(n) => {
+                for sp in n.specs.iter() {
                     self.bind(sp.at_slot, 1);
                 }
-                self.node(x)
-                    && specs.iter().all(|sp| {
+                self.node(&n.f)
+                    && n.specs.iter().all(|sp| {
                         sp.path.iter().all(|p| match p {
                             PathIr::Field(_) => true,
                             PathIr::Index(i) => self.node(i),
@@ -290,11 +291,11 @@ mod tests {
     #[test]
     fn collects_the_variables_a_definition_reads() {
         // x = 1 /\ (z \in S) /\ x # z   (variables 0 and 2)
-        let e = n(Node::And(vec![
+        let e = n(Node::And(Box::new([
             n(Node::Eq(n(Node::Var(0)), n(Node::Const(Value::Int(1))))),
             n(Node::In(n(Node::Var(2)), n(Node::Const(Value::Interval(1, 3))))),
             n(Node::Neq(n(Node::Var(0)), n(Node::Var(2)))),
-        ]));
+        ])));
         assert_eq!(reads(e), Some(vec![0, 2]));
         // a constant expression reads nothing
         assert_eq!(reads(n(Node::Const(Value::Int(3)))), Some(vec![]));
@@ -307,13 +308,13 @@ mod tests {
         assert!(reads(n(Node::Prime(n(Node::Var(0))))).is_none());
         assert!(reads(n(Node::Unchanged(n(Node::Var(0))))).is_none());
         // temporal / action-level builtins
-        assert!(reads(n(Node::Bi(B::Enabled, vec![n(Node::Var(0))]))).is_none());
-        assert!(reads(n(Node::Bi(B::Always, vec![n(Node::Var(0))]))).is_none());
+        assert!(reads(n(Node::Bi(B::Enabled, Box::new([n(Node::Var(0))])))).is_none());
+        assert!(reads(n(Node::Bi(B::Always, Box::new([n(Node::Var(0))])))).is_none());
         // operator parameters and INSTANCE substitutions are not analysed
-        assert!(reads(n(Node::CallLocal(0, vec![]))).is_none());
+        assert!(reads(n(Node::CallLocal(0, Box::new([])))).is_none());
         assert!(reads(n(Node::Unsupported("x".into()))).is_none());
         // a pure builtin around a variable is fine
-        assert_eq!(reads(n(Node::Bi(B::Domain, vec![n(Node::Var(1))]))), Some(vec![1]));
+        assert_eq!(reads(n(Node::Bi(B::Domain, Box::new([n(Node::Var(1))])))), Some(vec![1]));
     }
 }
 
@@ -349,8 +350,8 @@ mod memo_tests {
     #[test]
     fn memo_spec_lists_what_an_expression_reads() {
         // sent \cup {<<p, 1>> : p \in S}   with S a free slot (3), p a bound slot (5), sent = variable 2
-        let comp = n(Node::SetOfAll(n(Node::Tuple(vec![n(Node::Local(5)), n(Node::Const(Value::Int(1)))])), vec![bound(5, n(Node::Local(3)))]));
-        let e = n(Node::Bi(B::Union, vec![n(Node::Var(2)), comp]));
+        let comp = n(Node::SetOfAll(n(Node::Tuple(Box::new([n(Node::Local(5)), n(Node::Const(Value::Int(1)))]))), Box::new([bound(5, n(Node::Local(3)))])));
+        let e = n(Node::Bi(B::Union, Box::new([n(Node::Var(2)), comp])));
         let spec = memo_spec(&e).expect("pure");
         assert_eq!(spec.v0, vec![2]);
         assert!(spec.v1.is_empty());
@@ -360,12 +361,12 @@ mod memo_tests {
 
     #[test]
     fn memo_spec_allows_primed_variables_but_not_unchanged_or_enabled() {
-        let primed = n(Node::Bi(B::Union, vec![n(Node::PrimedVar(1, None)), n(Node::Var(0))]));
+        let primed = n(Node::Bi(B::Union, Box::new([n(Node::PrimedVar(1, None)), n(Node::Var(0))])));
         let spec = memo_spec(&primed).expect("primed reads are keyed by the next state");
         assert_eq!((spec.v0, spec.v1), (vec![0], vec![1]));
-        assert!(memo_spec(&n(Node::Bi(B::Union, vec![n(Node::Unchanged(n(Node::Var(0)))), n(Node::Var(0))]))).is_none());
-        assert!(memo_spec(&n(Node::Bi(B::Union, vec![n(Node::Bi(B::Enabled, vec![n(Node::Var(0))])), n(Node::Var(0))]))).is_none());
-        assert!(memo_spec(&n(Node::Bi(B::Union, vec![n(Node::CallLocal(0, vec![])), n(Node::Var(0))]))).is_none());
+        assert!(memo_spec(&n(Node::Bi(B::Union, Box::new([n(Node::Unchanged(n(Node::Var(0)))), n(Node::Var(0))])))).is_none());
+        assert!(memo_spec(&n(Node::Bi(B::Union, Box::new([n(Node::Bi(B::Enabled, Box::new([n(Node::Var(0))]))), n(Node::Var(0))])))).is_none());
+        assert!(memo_spec(&n(Node::Bi(B::Union, Box::new([n(Node::CallLocal(0, Box::new([]))), n(Node::Var(0))])))).is_none());
     }
 }
 
@@ -384,10 +385,10 @@ mod decl_tests {
     #[test]
     fn collects_the_constant_declarations_a_definition_reaches() {
         // x \in {c1, c2} /\ c1 # c2   reaches the declarations 7 and 4; a substituted variable declaration is not analysable
-        let e = n(Node::And(vec![
-            n(Node::In(n(Node::Var(1)), n(Node::SetEnum(vec![decl(7, false), decl(4, false)])))),
+        let e = n(Node::And(Box::new([
+            n(Node::In(n(Node::Var(1)), n(Node::SetEnum(Box::new([decl(7, false), decl(4, false)]))))),
             n(Node::Neq(decl(7, false), decl(4, false))),
-        ]));
+        ])));
         let mut w = Walk::new(false);
         assert!(w.node(&e));
         w.decls.sort_unstable();

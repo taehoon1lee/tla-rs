@@ -35,8 +35,8 @@ pub struct Compiler {
     primed_memo: HashMap<(usize, usize), bool>,
     /// sorted record domains, shared by every record constructor with the same fields
     rcd_doms: HashMap<Vec<u32>, Rc<Vec<Value>>>,
-    /// node address -> source info (action labels)
-    pub node_info: HashMap<usize, NodeInfo>,
+    /// node address -> (source info (action labels), live weak ref so freed-address reuse never keeps stale entries)
+    pub node_info: HashMap<usize, (NodeInfo, std::rc::Weak<Node>)>,
     /// module of the definition / top expression being compiled
     pub cur_module: sem::Name,
 }
@@ -175,7 +175,7 @@ impl Compiler {
             // Java: the body of an instance copy is the substitution node of the `INSTANCE` statement: its location lies in the module
             // that holds the statement (the copy's module), not in the instantiated module
             if body.loc == d.loc && d.module != d.original().module {
-                if let Some(i) = self.node_info.get_mut(&(Rc::as_ptr(&ex) as usize)) {
+                if let Some((i, _)) = self.node_info.get_mut(&(Rc::as_ptr(&ex) as usize)) {
                     i.module = d.module.clone();
                 }
             }
@@ -231,7 +231,7 @@ impl Compiler {
     }
 
     fn unsupported(&self, what: impl Into<String>) -> Ex {
-        Rc::new(Node::Unsupported(what.into()))
+        Rc::new(Node::Unsupported(what.into().into_boxed_str()))
     }
 
     fn decl_ref(&self, d: &Rc<sem::OpDecl>) -> Rc<DeclRef> {
@@ -484,6 +484,20 @@ impl Compiler {
         }
     }
 
+    fn record_node_info(&mut self, n: &Ex, info: NodeInfo) {
+        let key = Rc::as_ptr(n) as usize;
+        match self.node_info.entry(key) {
+            std::collections::hash_map::Entry::Vacant(e) => {
+                e.insert((info, Rc::downgrade(n)));
+            }
+            std::collections::hash_map::Entry::Occupied(mut e) => {
+                if e.get().1.strong_count() == 0 {
+                    e.insert((info, Rc::downgrade(n)));
+                }
+            }
+        }
+    }
+
     pub fn expr(&mut self, e: &sem::Expr) -> Ex {
         let n = self.expr_raw(e);
         if !matches!(&*n, Node::Const(_) | Node::Local(_) | Node::Var(_) | Node::PrimedVar(..) | Node::Unsupported(_)) {
@@ -502,12 +516,12 @@ impl Compiler {
                 EKind::SubstIn(subs, _) if !subs.is_empty() => subs[0].module.clone(),
                 _ => self.cur_module.clone(),
             };
-            self.node_info.entry(Rc::as_ptr(&n) as usize).or_insert(NodeInfo { loc: e.loc, module, const_sub, synthetic });
+            self.record_node_info(&n, NodeInfo { loc: e.loc, module, const_sub, synthetic });
         }
         if Self::foldable(e) && !matches!(&*n, Node::Const(_) | Node::Fold(..) | Node::Unsupported(_) | Node::Fail(_)) {
             // only worth it for operations (a bare definition call is cached by the definition itself)
             if matches!(&e.kind, EKind::Bi(..) | EKind::SetEnum(_) | EKind::Tuple(_) | EKind::Apply(..)) {
-                return Rc::new(Node::Fold(n, RefCell::new(None)));
+                return Rc::new(Node::Fold(n, Box::new(RefCell::new(None))));
             }
         }
         self.maybe_memo(n)
@@ -544,9 +558,9 @@ impl Compiler {
         match &e.kind {
             EKind::Num(t) => match parse_num(t) {
                 Some(i) => self.konst(Value::Int(i)),
-                None => Rc::new(Node::Unsupported(format!("integer literal {} out of range", t))),
+                None => Rc::new(Node::Unsupported(format!("integer literal {} out of range", t).into_boxed_str())),
             },
-            EKind::Dec(a, b) => Rc::new(Node::Unsupported(format!("decimal literal {}.{}", a, b))),
+            EKind::Dec(a, b) => Rc::new(Node::Unsupported(format!("decimal literal {}.{}", a, b).into_boxed_str())),
             EKind::Str(s) => self.konst(Value::Str(intern::intern(s))),
             EKind::At => match self.fc().at_slots.last().copied() {
                 Some(s) => {
@@ -562,11 +576,11 @@ impl Compiler {
             EKind::Apply(c, args) => self.apply(c, args, loc),
             EKind::Bi(b, es) => self.builtin(*b, es, loc),
             EKind::Tuple(es) => {
-                let v: Vec<Ex> = es.iter().map(|x| self.expr(x)).collect();
+                let v: Box<[Ex]> = es.iter().map(|x| self.expr(x)).collect();
                 self.maybe_const(Node::Tuple(v))
             }
             EKind::SetEnum(es) => {
-                let v: Vec<Ex> = es.iter().map(|x| self.expr(x)).collect();
+                let v: Box<[Ex]> = es.iter().map(|x| self.expr(x)).collect();
                 self.maybe_const(Node::SetEnum(v))
             }
             EKind::FcnApply(f, a) => {
@@ -582,18 +596,18 @@ impl Compiler {
                 let s = self.expr(set);
                 let b = self.bound_vars(bv, s);
                 let p = self.expr(pred);
-                Rc::new(Node::SubsetOf { bound: b, pred: p, filter_slots: Rc::new(vec![]) })
+                Rc::new(Node::SubsetOf(Box::new(SubsetOfNode { bound: b, pred: p, filter_slots: Rc::new(vec![]) })))
             }
             EKind::SetOfAll(ex, groups) => {
-                let bs: Vec<BoundIr> = self.bounds_flat(groups);
+                let bs: Box<[BoundIr]> = self.bounds_flat(groups).into_boxed_slice();
                 let b = self.expr(ex);
                 Rc::new(Node::SetOfAll(b, bs))
             }
             EKind::FcnCons(groups, body) => {
                 let self_slot = self.pending_self_slot.take();
-                let bs: Vec<BoundIr> = self.bounds_flat(groups);
+                let bs: Box<[BoundIr]> = self.bounds_flat(groups).into_boxed_slice();
                 let b = self.expr(body);
-                Rc::new(Node::FcnCons(bs, b, self_slot, std::cell::OnceCell::new()))
+                Rc::new(Node::FcnCons(Box::new(FcnConsNode { bounds: bs, body: b, self_slot, pure_body: std::cell::OnceCell::new() })))
             }
             EKind::SetOfFcns(a, b) => {
                 let ae = self.expr(a);
@@ -601,7 +615,7 @@ impl Compiler {
                 Rc::new(Node::SetOfFcns(ae, be))
             }
             EKind::RcdCons(fields) => {
-                let v: Vec<(u32, Ex)> = fields.iter().map(|(n, x)| (intern::intern(n), self.expr(x))).collect();
+                let v: Box<[(u32, Ex)]> = fields.iter().map(|(n, x)| (intern::intern(n), self.expr(x))).collect();
                 let mut order: Vec<usize> = (0..v.len()).collect();
                 order.sort_by_key(|&i| v[i].0);
                 let mut pos = vec![0usize; v.len()];
@@ -610,10 +624,10 @@ impl Compiler {
                 }
                 let key: Vec<u32> = order.iter().map(|&i| v[i].0).collect();
                 let dom = self.rcd_doms.entry(key.clone()).or_insert_with(|| Rc::new(key.iter().map(|&id| Value::Str(id)).collect())).clone();
-                Rc::new(Node::RcdCons(v, dom, pos))
+                Rc::new(Node::RcdCons(Box::new(RcdConsNode { fields: v, dom, pos: pos.into_boxed_slice() })))
             }
             EKind::SetOfRcds(fields) => {
-                let v: Vec<(u32, Ex)> = fields.iter().map(|(n, x)| (intern::intern(n), self.expr(x))).collect();
+                let v: Box<[(u32, Ex)]> = fields.iter().map(|(n, x)| (intern::intern(n), self.expr(x))).collect();
                 Rc::new(Node::SetOfRcds(v))
             }
             EKind::Except(f, specs) => {
@@ -628,7 +642,7 @@ impl Compiler {
                                 if ix.len() == 1 {
                                     path.push(PathIr::Index(self.expr(&ix[0])));
                                 } else {
-                                    let v: Vec<Ex> = ix.iter().map(|x| self.expr(x)).collect();
+                                    let v: Box<[Ex]> = ix.iter().map(|x| self.expr(x)).collect();
                                     path.push(PathIr::Index(Rc::new(Node::Tuple(v))));
                                 }
                             }
@@ -640,10 +654,10 @@ impl Compiler {
                     let val = self.expr(&s.val);
                     self.fc().at_slots.pop();
                     let at_used = self.fc().at_used.pop().unwrap_or(true);
-                    out.push(ExceptIr { path, at_slot: at, at_used, val });
+                    out.push(ExceptIr { path: path.into_boxed_slice(), at_slot: at, at_used, val });
                 }
                 let floc = format!("line {}, col {} to line {}, col {} of module {}", f.loc.bl, f.loc.bc, f.loc.el, f.loc.ec, self.cur_module);
-                Rc::new(Node::Except(fe, out, Rc::from(floc.as_str())))
+                Rc::new(Node::Except(Box::new(ExceptNode { f: fe, specs: out.into_boxed_slice(), floc: Rc::from(floc.as_str()) })))
             }
             EKind::ActionSub { boxed, act, sub } => {
                 let a = self.expr(act);
@@ -656,7 +670,7 @@ impl Compiler {
                 Rc::new(Node::If(c, t, f))
             }
             EKind::Case(arms, other) => {
-                let a: Vec<(Ex, Ex)> = arms.iter().map(|(c, v)| (self.expr(c), self.expr(v))).collect();
+                let a: Box<[(Ex, Ex)]> = arms.iter().map(|(c, v)| (self.expr(c), self.expr(v))).collect();
                 let o = other.as_ref().map(|x| self.expr(x));
                 Rc::new(Node::Case(a, o))
             }
@@ -698,15 +712,15 @@ impl Compiler {
                     self.fc().rec_lets.remove(&d.id);
                     self.fc().let_memo.remove(&d.id);
                 }
-                let b = if lams.is_empty() { b } else { Rc::new(Node::LetRec(lams, b)) };
+                let b = if lams.is_empty() { b } else { Rc::new(Node::LetRec(lams.into_boxed_slice(), b)) };
                 if memo_slots.is_empty() {
                     b
                 } else {
-                    Rc::new(Node::LetScope(memo_slots, b))
+                    Rc::new(Node::LetScope(memo_slots.into_boxed_slice(), b))
                 }
             }
             EKind::BQuant { forall, bounds, body } => {
-                let bs: Vec<BoundIr> = self.bounds_flat(bounds);
+                let bs: Box<[BoundIr]> = self.bounds_flat(bounds).into_boxed_slice();
                 let b = self.expr(body);
                 if *forall {
                     Rc::new(Node::Forall(bs, b))
@@ -721,16 +735,16 @@ impl Compiler {
                     let se = self.expr(s);
                     let b = self.bound_vars(bv, se);
                     let be = self.expr(body);
-                    Rc::new(Node::Choose(b, be))
+                    Rc::new(Node::Choose(Box::new(b), be))
                 }
                 None => Rc::new(Node::Fail("TLC attempted to evaluate an unbounded CHOOSE.\nMake sure that the expression is of form CHOOSE x \\in S: P(x).".into())),
             },
             EKind::Conj(es) => {
-                let v: Vec<Ex> = es.iter().map(|x| self.expr(x)).collect();
+                let v: Box<[Ex]> = es.iter().map(|x| self.expr(x)).collect();
                 Rc::new(Node::And(v))
             }
             EKind::Disj(es) => {
-                let v: Vec<Ex> = es.iter().map(|x| self.expr(x)).collect();
+                let v: Box<[Ex]> = es.iter().map(|x| self.expr(x)).collect();
                 Rc::new(Node::Or(v))
             }
             EKind::SubstIn(subs, body) => {
@@ -758,7 +772,7 @@ impl Compiler {
                 }
                 let b = self.expr(body);
                 let cacheable = v.iter().all(|(_, a)| matches!(a, Arg::State(_, true) | Arg::ValClosed(_)));
-                Rc::new(Node::SubstIn(v, b, cacheable, RefCell::new(None)))
+                Rc::new(Node::SubstIn(Box::new(SubstInNode { subs: v.into_boxed_slice(), body: b, cacheable, cache: RefCell::new(None) })))
             }
             EKind::Label(_, _, inner) => self.expr(inner),
         }
@@ -803,7 +817,7 @@ impl Compiler {
             B::Unchanged => {
                 let e = self.expr(&es[0]);
                 // Java: `processUnchanged(.., expr, ..)` is on the call stack with the operand: it needs a position even for a variable
-                self.node_info.entry(Rc::as_ptr(&e) as usize).or_insert(NodeInfo { loc: es[0].loc, module: self.cur_module.clone(), const_sub: false, synthetic: false });
+                self.record_node_info(&e, NodeInfo { loc: es[0].loc, module: self.cur_module.clone(), const_sub: false, synthetic: false });
                 Rc::new(Node::Unchanged(e))
             }
             B::Not => {
@@ -812,11 +826,11 @@ impl Compiler {
             }
             B::And => {
                 let (a, c) = (self.expr(&es[0]), self.expr(&es[1]));
-                Rc::new(Node::And(vec![a, c]))
+                Rc::new(Node::And(Box::new([a, c])))
             }
             B::Or => {
                 let (a, c) = (self.expr(&es[0]), self.expr(&es[1]));
-                Rc::new(Node::Or(vec![a, c]))
+                Rc::new(Node::Or(Box::new([a, c])))
             }
             B::Implies => {
                 let (a, c) = (self.expr(&es[0]), self.expr(&es[1]));
@@ -843,16 +857,16 @@ impl Compiler {
                 Rc::new(Node::NotIn(a, c))
             }
             B::Times => {
-                let v: Vec<Ex> = es.iter().map(|x| self.expr(x)).collect();
+                let v: Box<[Ex]> = es.iter().map(|x| self.expr(x)).collect();
                 Rc::new(Node::Times(v))
             }
             B::Always | B::Eventually | B::LeadsTo | B::TemporalImplies => Rc::new(Node::Temporal(sem::Level::Temporal)),
             B::Enabled | B::Cdot => {
-                let v: Vec<Ex> = es.iter().map(|x| self.expr(x)).collect();
+                let v: Box<[Ex]> = es.iter().map(|x| self.expr(x)).collect();
                 Rc::new(Node::Bi(b, v))
             }
             _ => {
-                let v: Vec<Ex> = es.iter().map(|x| self.expr(x)).collect();
+                let v: Box<[Ex]> = es.iter().map(|x| self.expr(x)).collect();
                 Rc::new(Node::Bi(b, v))
             }
         }
@@ -879,7 +893,7 @@ impl Compiler {
                     Rc::new(Node::Local(slot))
                 } else {
                     let a = self.args_of(args);
-                    Rc::new(Node::CallLocal(slot, a))
+                    Rc::new(Node::CallLocal(slot, a.into_boxed_slice()))
                 }
             }
             Callee::Decl(d) => {
@@ -887,7 +901,7 @@ impl Compiler {
                     if !self.substitutable.contains(&d.id) {
                         if let Some(def) = self.const_ops.get(&d.id).cloned() {
                             let cd = self.compile_def(&def);
-                            return Rc::new(Node::Call(cd, vec![], loc));
+                            return Rc::new(Node::Call(cd, Box::new([])));
                         }
                     }
                     if !self.substitutable.contains(&d.id) {
@@ -905,17 +919,17 @@ impl Compiler {
                     if let Some(def) = self.const_ops.get(&d.id).cloned() {
                         let cd = self.compile_def(&def);
                         let a = self.args_for(&def, args);
-                        return Rc::new(Node::Call(cd, a, loc));
+                        return Rc::new(Node::Call(cd, a.into_boxed_slice()));
                     }
                     let a = self.args_of(args);
-                    Rc::new(Node::CallDecl(self.decl_ref(d), a))
+                    Rc::new(Node::CallDecl(self.decl_ref(d), a.into_boxed_slice()))
                 }
             }
             Callee::Def(d) => {
                 if let Some(&slot) = self.fc().rec_lets.get(&d.id) {
                     self.fc().events += 1;
                     let a = self.args_of(args);
-                    return Rc::new(Node::CallLocal(slot, a));
+                    return Rc::new(Node::CallLocal(slot, a.into_boxed_slice()));
                 }
                 if self.fc().lets.contains_key(&d.id) && !self.is_native_copy(d) {
                     return self.inline_let(d, args);
@@ -945,7 +959,7 @@ impl Compiler {
                     }
                 }
                 let a = self.args_for(d, args);
-                Rc::new(Node::Call(cd, a, loc))
+                Rc::new(Node::Call(cd, a.into_boxed_slice()))
             }
         }
     }
@@ -1010,7 +1024,7 @@ impl Compiler {
                 }
             }
         }
-        Rc::new(Node::InlineCall { assigns, body: b })
+        Rc::new(Node::InlineCall { assigns: assigns.into_boxed_slice(), body: b })
     }
 }
 

@@ -231,7 +231,7 @@ impl CheckPlan {
         use tlc_core::ir::Node;
         match &**ex {
             Node::And(items) => items.iter().all(|it| Self::flatten(it, frame, bound, out, depth)),
-            Node::Call(d, args, _) if args.is_empty() && d.native.get().is_none() && d.nparams == 0 && depth < 16 => {
+            Node::Call(d, args) if args.is_empty() && d.native.get().is_none() && d.nparams == 0 && depth < 16 => {
                 let body = d.body.borrow().clone();
                 match body {
                     Some(b) => Self::flatten(&b, &FrameOf::Def(d.clone()), &[], out, depth + 1),

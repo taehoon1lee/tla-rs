@@ -237,7 +237,7 @@ pub struct BoundIr {
 }
 
 pub struct ExceptIr {
-    pub path: Vec<PathIr>,
+    pub path: Box<[PathIr]>,
     /// slot holding `@` while evaluating `val`
     pub at_slot: u32,
     /// `val` mentions `@` (otherwise the slot is not written)
@@ -286,11 +286,43 @@ pub enum ArithOp {
     Pow,
 }
 
+pub struct SubsetOfNode {
+    pub bound: BoundIr,
+    pub pred: Ex,
+    pub filter_slots: Rc<Vec<u32>>,
+}
+
+pub struct FcnConsNode {
+    pub bounds: Box<[BoundIr]>,
+    pub body: Ex,
+    pub self_slot: Option<u32>,
+    pub pure_body: std::cell::OnceCell<bool>,
+}
+
+pub struct RcdConsNode {
+    pub fields: Box<[(u32, Ex)]>,
+    pub dom: Rc<Vec<Value>>,
+    pub pos: Box<[usize]>,
+}
+
+pub struct ExceptNode {
+    pub f: Ex,
+    pub specs: Box<[ExceptIr]>,
+    pub floc: Rc<str>,
+}
+
+pub struct SubstInNode {
+    pub subs: Box<[(usize, Arg)]>,
+    pub body: Ex,
+    pub cacheable: bool,
+    pub cache: RefCell<Option<(Substs, Substs)>>,
+}
+
 pub enum Node {
     /// LET with recursive operator definitions: bind each closure to its slot, then evaluate the body
-    LetRec(Vec<(u32, Rc<LambdaDef>)>, Ex),
+    LetRec(Box<[(u32, Rc<LambdaDef>)]>, Ex),
     /// a closed constant expression: evaluated once, on first use
-    Fold(Ex, RefCell<Option<Value>>),
+    Fold(Ex, Box<RefCell<Option<Value>>>),
     /// fast path of a native binary operator; the native function handles every other case (errors included)
     Arith(ArithOp, Ex, Ex, NativeFn),
     Const(Value),
@@ -302,15 +334,15 @@ pub enum Node {
     /// constant / variable declaration that an enclosing INSTANCE may substitute
     Decl(Rc<DeclRef>),
     /// declared constant operator applied to arguments
-    CallDecl(Rc<DeclRef>, Vec<Arg>),
+    CallDecl(Rc<DeclRef>, Box<[Arg]>),
     Prime(Ex),
     Unchanged(Ex),
-    Call(Rc<CompiledDef>, Vec<Arg>, Loc),
-    CallLocal(u32, Vec<Arg>),
+    Call(Rc<CompiledDef>, Box<[Arg]>),
+    CallLocal(u32, Box<[Arg]>),
     /// built-in operator
-    Bi(B, Vec<Ex>),
-    And(Vec<Ex>),
-    Or(Vec<Ex>),
+    Bi(B, Box<[Ex]>),
+    And(Box<[Ex]>),
+    Or(Box<[Ex]>),
     Not(Ex),
     Implies(Ex, Ex),
     Equiv(Ex, Ex),
@@ -318,41 +350,41 @@ pub enum Node {
     Neq(Ex, Ex),
     In(Ex, Ex),
     NotIn(Ex, Ex),
-    Tuple(Vec<Ex>),
-    SetEnum(Vec<Ex>),
-    Times(Vec<Ex>),
+    Tuple(Box<[Ex]>),
+    SetEnum(Box<[Ex]>),
+    Times(Box<[Ex]>),
     FcnApply(Ex, Ex),
     Record(Ex, u32),
-    SubsetOf { bound: BoundIr, pred: Ex, filter_slots: Rc<Vec<u32>> },
-    SetOfAll(Ex, Vec<BoundIr>),
+    SubsetOf(Box<SubsetOfNode>),
+    SetOfAll(Ex, Box<[BoundIr]>),
     /// `[x \in S |-> e]`; `self_slot`: slot holding the function itself (recursive definitions)
     /// the cell: `deps::is_pure_state_expr(body)`, computed on first use
-    FcnCons(Vec<BoundIr>, Ex, Option<u32>, std::cell::OnceCell<bool>),
+    FcnCons(Box<FcnConsNode>),
     SetOfFcns(Ex, Ex),
     /// `[a |-> e1, b |-> e2]`: the fields as written; the shared sorted domain; `pos[i]` = index of field `i` in the sorted domain
-    RcdCons(Vec<(u32, Ex)>, Rc<Vec<Value>>, Vec<usize>),
-    SetOfRcds(Vec<(u32, Ex)>),
+    RcdCons(Box<RcdConsNode>),
+    SetOfRcds(Box<[(u32, Ex)]>),
     /// `[f EXCEPT ...]`; the source position of `f` is shown by the warning about an update outside the domain
-    Except(Ex, Vec<ExceptIr>, Rc<str>),
+    Except(Box<ExceptNode>),
     ActionSub { boxed: bool, act: Ex, sub: Ex },
     If(Ex, Ex, Ex),
-    Case(Vec<(Ex, Ex)>, Option<Ex>),
-    Exists(Vec<BoundIr>, Ex),
-    Forall(Vec<BoundIr>, Ex),
-    Choose(BoundIr, Ex),
+    Case(Box<[(Ex, Ex)]>, Option<Ex>),
+    Exists(Box<[BoundIr]>, Ex),
+    Forall(Box<[BoundIr]>, Ex),
+    Choose(Box<BoundIr>, Ex),
     /// INSTANCE substitution: (declaration id, argument)
     /// the cache: (substitutions in scope on entry, substitutions after this node's) -- valid when every argument is a
     /// call-by-name expression that reads no frame slot, so that the same lazy arguments can serve every evaluation
-    SubstIn(Vec<(usize, Arg)>, Ex, bool, RefCell<Option<(Substs, Substs)>>),
+    SubstIn(Box<SubstInNode>),
     /// `[]`, `<>`, `WF`, `SF`, `~>`, `\EE` ... temporal operators (not evaluated by `eval`)
     Temporal(sem::Level),
-    Unsupported(String),
+    Unsupported(Box<str>),
     /// an evaluation error TLC raises at run time (e.g. unbounded CHOOSE)
-    Fail(String),
+    Fail(Box<str>),
     /// the argument of an inlined call: assign then evaluate (LET operator with parameters)
-    InlineCall { assigns: Vec<(u32, Arg)>, body: Ex },
+    InlineCall { assigns: Box<[(u32, Arg)]>, body: Ex },
     /// scope of LET definitions that are evaluated at most once: their memo slots are cleared on entry
-    LetScope(Vec<u32>, Ex),
+    LetScope(Box<[u32]>, Ex),
     /// use of a memoized nullary LET definition: (memo slot, body of the definition)
     LetUse(u32, Ex),
     /// a pure set-building expression whose value is remembered by the values it reads (`deps::memo_spec`)
@@ -379,4 +411,12 @@ pub struct MemoEntry {
     pub sl: Vec<Value>,
     pub substs: Substs,
     pub val: Value,
+}
+
+#[cfg(test)]
+mod layout_tests {
+    #[test]
+    fn node_size_at_most_32() {
+        assert!(std::mem::size_of::<super::Node>() <= 32, "Node size = {}", std::mem::size_of::<super::Node>());
+    }
 }

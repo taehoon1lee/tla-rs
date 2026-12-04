@@ -44,7 +44,7 @@ fn plain_test_expr(e: &Ex) -> bool {
             ) && es.iter().all(plain_test_expr)
         }
         // a call of a native or of a state-level definition with plain arguments
-        Node::Call(d, args, _) => {
+        Node::Call(d, args) => {
             (d.native.get().is_some() || d.level <= tla_sany::sem::Level::State)
                 && args.iter().all(|a| match a {
                     Arg::Val(x, false) => plain_test_expr(x),
@@ -141,7 +141,7 @@ impl Ev {
         match (&**ex, mode) {
             (Node::PrimedVar(i, _), Mode::Next) => Some(*i),
             // Java: getPrimedVar follows definitions without parameters (`F == x'`)
-            (Node::Call(d, args, _), Mode::Next) if args.is_empty() && d.native.get().is_none() && d.level >= tla_sany::sem::Level::Action => {
+            (Node::Call(d, args), Mode::Next) if args.is_empty() && d.native.get().is_none() && d.level >= tla_sany::sem::Level::Action => {
                 let body = d.body.borrow().clone();
                 match body {
                     Some(b) => self.target_var(&b, mode),
@@ -150,11 +150,11 @@ impl Ev {
             }
             // Java: getPrimedVar follows a SubstInNode (`I!F` with `x <- a` where `F == x'`): the substitutions are in scope
             // for the body.  Only substitutions that need no state to be captured (lazy / closed arguments) are followed.
-            (Node::SubstIn(subs, body, _, _), _) => {
+            (Node::SubstIn(sn), _) => {
                 let outer = self.substs.borrow().clone();
                 let mut cur = outer.clone();
                 let empty = self.empty();
-                for (decl, a) in subs {
+                for (decl, a) in &sn.subs {
                     if !matches!(a, Arg::State(..) | Arg::ValClosed(_)) {
                         return None;
                     }
@@ -162,7 +162,7 @@ impl Ev {
                     cur = cur.push(SubstEntry { decl: *decl, slot });
                 }
                 *self.substs.borrow_mut() = cur;
-                let r = self.target_var(body, mode);
+                let r = self.target_var(&sn.body, mode);
                 *self.substs.borrow_mut() = outer;
                 r
             }
@@ -205,15 +205,15 @@ impl Ev {
         match &**ex {
             Node::Var(i) => Some(*i),
             Node::Decl(dr) => self.decl_target(dr.id, dr.is_var, dr.var_index, &self.substs.borrow()),
-            Node::Call(d, args, _) if args.is_empty() && d.native.get().is_none() => {
+            Node::Call(d, args) if args.is_empty() && d.native.get().is_none() => {
                 let body = d.body.borrow().clone();
                 body.and_then(|b| self.var_of(&b))
             }
-            Node::SubstIn(subs, body, _, _) => {
+            Node::SubstIn(sn) => {
                 let outer = self.substs.borrow().clone();
                 let mut cur = outer.clone();
                 let empty = self.empty();
-                for (decl, a) in subs {
+                for (decl, a) in &sn.subs {
                     if !matches!(a, Arg::State(..) | Arg::ValClosed(_)) {
                         return None;
                     }
@@ -221,7 +221,7 @@ impl Ev {
                     cur = cur.push(SubstEntry { decl: *decl, slot });
                 }
                 *self.substs.borrow_mut() = cur;
-                let r = self.var_of(body);
+                let r = self.var_of(&sn.body);
                 *self.substs.borrow_mut() = outer;
                 r
             }
@@ -574,7 +574,7 @@ impl Ev {
                 }
                 self.enum_action(body, mode, s0, buf, k)
             }
-            Node::Call(d, args, _)
+            Node::Call(d, args)
                 if d.native.get().is_none()
                     && d.body.borrow().is_some()
                     && (d.level >= tla_sany::sem::Level::State || !self.action_simple(ex, mode, 0)) =>
@@ -611,16 +611,16 @@ impl Ev {
                     }
                 }
             }
-            Node::SubstIn(subs, body, cacheable, cache) => {
+            Node::SubstIn(sn) => {
                 let outer = self.substs.borrow().clone();
-                if *cacheable {
-                    let hit = match &*cache.borrow() {
+                if sn.cacheable {
+                    let hit = match &*sn.cache.borrow() {
                         Some((o, res)) if o.same(&outer) => Some(res.clone()),
                         _ => None,
                     };
                     if let Some(res) = hit {
                         *self.substs.borrow_mut() = res;
-                        let r = self.enum_action(body, mode, s0, buf, &mut || {
+                        let r = self.enum_action(&sn.body, mode, s0, buf, &mut || {
                             // continuation: without the substitutions of this scope
                             let held = std::mem::replace(&mut *self.substs.borrow_mut(), outer.clone());
                             let r = k();
@@ -631,7 +631,7 @@ impl Ev {
                         return r;
                     }
                 }
-                for (decl, a) in subs {
+                for (decl, a) in &sn.subs {
                     let s = {
                         let b = buf.borrow();
                         let empty = self.empty();
@@ -650,10 +650,10 @@ impl Ev {
                     let next = self.substs.borrow().push(SubstEntry { decl: *decl, slot: s });
                     *self.substs.borrow_mut() = next;
                 }
-                if *cacheable {
-                    *cache.borrow_mut() = Some((outer.clone(), self.substs.borrow().clone()));
+                if sn.cacheable {
+                    *sn.cache.borrow_mut() = Some((outer.clone(), self.substs.borrow().clone()));
                 }
-                let r = self.enum_action(body, mode, s0, buf, &mut || {
+                let r = self.enum_action(&sn.body, mode, s0, buf, &mut || {
                     // continuation: without the substitutions of this scope
                     let held = std::mem::replace(&mut *self.substs.borrow_mut(), outer.clone());
                     let r = k();
@@ -896,7 +896,7 @@ to argument {}, which is not in the domain of the function.",
             }
             Node::In(l, _) => !matches!(&**l, Node::Local(_) | Node::Prime(_)) && self.target_var(l, mode).is_none(),
             Node::InlineCall { .. } | Node::SubstIn(..) => false,
-            Node::Call(d, _, _) => {
+            Node::Call(d, _) => {
                 if d.native.get().is_none() {
                     match d.body.borrow().as_ref() {
                         Some(b) => {
@@ -1070,7 +1070,7 @@ to argument {}, which is not in the domain of the function.",
             let mut consts = vec![];
             let mut nslots = 0usize;
             for it in &calls {
-                let Node::Call(d, args, _) = &**it else { return None };
+                let Node::Call(d, args) = &**it else { return None };
                 if d.native.get().is_some() || d.body.borrow().is_none() || d.level < tla_sany::sem::Level::State || d.nparams != args.len() {
                     return None;
                 }
@@ -1108,7 +1108,7 @@ to argument {}, which is not in the domain of the function.",
     /// `None`: the plan does not apply here (an argument is passed by name): enumerate the disjuncts the usual way
     fn enum_or_planned(&self, plan: &OrPlan, s0: &[Value], buf: &Buf, k: &mut Cont) -> Option<R<()>> {
         let items = &plan.calls;
-        let Node::Call(_, args, _) = &*items[0] else { return None };
+        let Node::Call(_, args) = &*items[0] else { return None };
         // the arguments in a frame of their own, then the tested expression (as `enum_def_call` + `first_test` evaluate it)
         let nb = self.stack.borrow().len();
         for a in args.iter() {
@@ -1143,7 +1143,7 @@ to argument {}, which is not in the domain of the function.",
             Err(_) => return None,
         };
         for (it, c) in items.iter().zip(plan.consts.iter()) {
-            let Node::Call(d, args, _) = &**it else { return None };
+            let Node::Call(d, args) = &**it else { return None };
             match v.eq_val(c) {
                 Ok(true) => {
                     if let Err(e) = self.enum_def_call_impl(d, args, Mode::Next, s0, buf, k, true) {
@@ -1327,7 +1327,7 @@ to argument {}, which is not in the domain of the function.",
                 _ => false,
             },
             Node::Tuple(es) => es.iter().all(|e| self.unchanged_vars_in(e, substs, out)),
-            Node::Call(d, args, _) if args.is_empty() && d.native.get().is_none() => {
+            Node::Call(d, args) if args.is_empty() && d.native.get().is_none() => {
                 let body = d.body.borrow().clone();
                 match body {
                     Some(b) => self.unchanged_vars_in(&b, substs, out),
@@ -1345,7 +1345,7 @@ to argument {}, which is not in the domain of the function.",
         }
         match &**ex {
             Node::Tuple(es) => es.iter().all(|e| self.unchanged_elems_of(e, out, depth + 1)),
-            Node::Call(d, args, _) if args.is_empty() && d.native.get().is_none() => match d.body.borrow().clone() {
+            Node::Call(d, args) if args.is_empty() && d.native.get().is_none() => match d.body.borrow().clone() {
                 Some(b) => self.unchanged_elems_of(&b, out, depth + 1),
                 None => false,
             },
